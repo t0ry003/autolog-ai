@@ -1,0 +1,231 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { metric } from "@vercel/functions";
+import { COMPLIANCE_META, daysUntil, formatDateRo } from "@/lib/format";
+import type { ComplianceType, Database } from "@/types/database";
+
+const MILESTONES = [30, 14, 7, 1, 0] as const;
+
+export interface AlertCandidate {
+  targetKind: "compliance" | "service";
+  targetId: number;
+  carNickname: string;
+  licensePlate: string;
+  label: string;
+  dueDate: string;
+  daysLeft: number;
+  milestone: number;
+}
+
+function matchMilestone(daysLeft: number): number | null {
+  if (daysLeft <= 0) return 0;
+  for (const m of MILESTONES) {
+    if (daysLeft === m) return m;
+  }
+  return null;
+}
+
+export async function runExpirationNotifications(opts: {
+  supabase: SupabaseClient<Database>;
+  executionId?: string;
+  forceTestDigest?: boolean;
+}) {
+  const { supabase, executionId = "manual", forceTestDigest = false } = opts;
+
+  const [
+    { data: cars, error: carsErr },
+    { data: members, error: memErr },
+    { data: compliance, error: compErr },
+    { data: services, error: srvErr },
+    { data: sentLogs },
+  ] = await Promise.all([
+    supabase.from("cars").select("*"),
+    supabase.from("family_members").select("*").eq("notify_email", true),
+    supabase.from("compliance_items").select("*").eq("is_active", true),
+    supabase
+      .from("service_records")
+      .select("*")
+      .not("next_due_date", "is", null),
+    supabase.from("notification_logs").select("*"),
+  ]);
+
+  if (carsErr) throw carsErr;
+  if (memErr) throw memErr;
+  if (compErr) throw compErr;
+  if (srvErr) throw srvErr;
+
+  const carMap = new Map((cars ?? []).map((c) => [c.id, c]));
+  const recipients = (members ?? [])
+    .map((m) => ({
+      name: m.display_name,
+      email: (m.invited_email || "").trim().toLowerCase(),
+    }))
+    .filter((r) => r.email.includes("@"));
+
+  const sentSet = new Set(
+    (sentLogs ?? []).map(
+      (l) =>
+        `${l.target_kind}:${l.target_id}:${l.milestone_days}:${l.recipient_email.toLowerCase()}`
+    )
+  );
+
+  const candidates: AlertCandidate[] = [];
+
+  for (const item of compliance ?? []) {
+    const d = daysUntil(item.expires_at);
+    if (d === null) continue;
+    const milestone = forceTestDigest ? (d <= 30 ? Math.max(0, d) : null) : matchMilestone(d);
+    if (milestone === null) continue;
+    const car = carMap.get(item.car_id);
+    if (!car) continue;
+    const meta =
+      COMPLIANCE_META[item.item_type as ComplianceType] ?? COMPLIANCE_META.other;
+    candidates.push({
+      targetKind: "compliance",
+      targetId: item.id,
+      carNickname: car.nickname,
+      licensePlate: car.license_plate || "No plate",
+      label: `${meta.shortLabel} — ${item.title}`,
+      dueDate: item.expires_at,
+      daysLeft: d,
+      milestone,
+    });
+  }
+
+  for (const srv of services ?? []) {
+    if (!srv.next_due_date) continue;
+    const d = daysUntil(srv.next_due_date);
+    if (d === null) continue;
+    const milestone = forceTestDigest ? (d <= 30 ? Math.max(0, d) : null) : matchMilestone(d);
+    if (milestone === null) continue;
+    const car = carMap.get(srv.car_id);
+    if (!car) continue;
+    candidates.push({
+      targetKind: "service",
+      targetId: srv.id,
+      carNickname: car.nickname,
+      licensePlate: car.license_plate || "No plate",
+      label: `Scheduled Service — ${srv.title}`,
+      dueDate: srv.next_due_date,
+      daysLeft: d,
+      milestone,
+    });
+  }
+
+  candidates.sort((a, b) => a.daysLeft - b.daysLeft);
+
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const fromEmail =
+    process.env.RESEND_FROM_EMAIL?.trim() || "AutoLog AI <onboarding@resend.dev>";
+
+  if (!resendKey) {
+    return {
+      sentCount: 0,
+      recipients: recipients.map((r) => r.email),
+      candidatesCount: candidates.length,
+      skippedReason:
+        "RESEND_API_KEY is not set yet. Add RESEND_API_KEY in Vercel Environment Variables / .env.local to deliver emails.",
+    };
+  }
+
+  let sentCount = 0;
+
+  for (const recipient of recipients) {
+    const unsent = forceTestDigest
+      ? candidates
+      : candidates.filter(
+          (c) =>
+            !sentSet.has(
+              `${c.targetKind}:${c.targetId}:${c.milestone}:${recipient.email}`
+            )
+        );
+
+    if (unsent.length === 0 && !forceTestDigest) continue;
+
+    const rowsHtml =
+      unsent.length > 0
+        ? unsent
+            .map((c) => {
+              const badge =
+                c.daysLeft < 0
+                  ? `EXPIRED (${Math.abs(c.daysLeft)}d ago)`
+                  : c.daysLeft === 0
+                  ? "EXPIRES TODAY"
+                  : `${c.daysLeft} days left`;
+              return `<tr>
+                <td style="padding:10px 12px;border-bottom:1px solid #27272a;"><strong>${c.carNickname}</strong> <span style="color:#a1a1aa;">(${c.licensePlate})</span></td>
+                <td style="padding:10px 12px;border-bottom:1px solid #27272a;">${c.label}</td>
+                <td style="padding:10px 12px;border-bottom:1px solid #27272a;">${formatDateRo(c.dueDate)}</td>
+                <td style="padding:10px 12px;border-bottom:1px solid #27272a;font-weight:600;color:${c.daysLeft <= 7 ? "#f87171" : "#fbbf24"};">${badge}</td>
+              </tr>`;
+            })
+            .join("")
+        : `<tr><td colspan="4" style="padding:14px;color:#a1a1aa;">All 3 family cars are completely up-to-date — no expirations within the next 30 days!</td></tr>`;
+
+    const subject = forceTestDigest
+      ? `[AutoLog AI] Family Garage Status Digest (${unsent.length} upcoming within 30d)`
+      : `[AutoLog AI] ${unsent.length} Car Expiration Reminder${unsent.length > 1 ? "s" : ""} (${unsent[0].carNickname})`;
+
+    const html = `
+      <div style="font-family:Inter,-apple-system,sans-serif;background:#09090b;color:#fafafa;padding:28px;border-radius:16px;max-width:640px;margin:0 auto;">
+        <h2 style="margin:0 0 6px;font-size:20px;">AutoLog AI · Family Garage</h2>
+        <p style="margin:0 0 20px;color:#a1a1aa;font-size:14px;">Hi ${recipient.name}, here are your upcoming ITP, RCA, Rovinietă &amp; scheduled service deadlines:</p>
+        <table style="width:100%;border-collapse:collapse;font-size:13px;background:#111114;border:1px solid #27272a;border-radius:10px;overflow:hidden;">
+          <thead>
+            <tr style="background:#18181b;color:#a1a1aa;text-align:left;">
+              <th style="padding:9px 12px;">Car</th>
+              <th style="padding:9px 12px;">Document / Service</th>
+              <th style="padding:9px 12px;">Expires</th>
+              <th style="padding:9px 12px;">Status</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [recipient.email],
+        subject,
+        html,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      metric("notifications.email_sent", 1, { outcome: "error" });
+      throw new Error(`Resend API error (${res.status}): ${errText}`);
+    }
+
+    sentCount++;
+    metric("notifications.email_sent", 1, { outcome: "success" });
+
+    if (!forceTestDigest && unsent.length > 0) {
+      await supabase.from("notification_logs").upsert(
+        unsent.map((c) => ({
+          execution_id: executionId,
+          target_kind: c.targetKind,
+          target_id: c.targetId,
+          milestone_days: c.milestone,
+          recipient_email: recipient.email,
+        })),
+        {
+          onConflict: "target_kind,target_id,milestone_days,recipient_email",
+          ignoreDuplicates: true,
+        }
+      );
+    }
+  }
+
+  return {
+    sentCount,
+    recipients: recipients.map((r) => r.email),
+    candidatesCount: candidates.length,
+  };
+}

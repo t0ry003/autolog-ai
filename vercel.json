@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/schedules/expirations/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "daily-expiration-alerts": {
+      "schedule": "0 8 * * *",
+      "timezone": "Europe/Bucharest",
+      "function": "api/schedules/expirations"
+    }
+  }
+}
