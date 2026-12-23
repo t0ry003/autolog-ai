@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Miracol AutoLog AI — Family Garage, ITP, RCA & Service Vault",
+  title: "Miracol AutoLog AI — 3-Car Service, ITP & RCA Vault",
   description:
-    "AI-powered car maintenance, Romanian ITP, RCA, Rovinietă & service history cloud tracker for our 3 family cars.",
+    "Private AI-powered car maintenance, Romanian ITP, RCA, Rovinietă & service history cloud tracker for Rareș, Claudiu, and Mirela.",
   icons: {
     icon: "/icon.svg",
     apple: "/icon.svg",

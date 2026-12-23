@@ -5,6 +5,60 @@ import { createClient } from "@/lib/supabase/server";
 import { normalizePlate, normalizeVin } from "@/lib/format";
 import type { CarRow, ExtractedDocumentDraft } from "@/types/database";
 
+/**
+ * Hard $0 Free-Tier Guardrails:
+ * 1. Strictly allow only free-tier-eligible Flash-Lite / Flash models (never Pro or paid-only models).
+ * 2. Hard daily (15/day) and monthly (150/month) circuit-breaker caps stored in Postgres,
+ *    staying far inside Google AI Studio's Free Tier allowance and preventing any accidental spend.
+ * 3. Zero thinking budget (thinkingBudget: 0) + capped output tokens (1536) + max image payload check.
+ */
+const ALLOWED_FREE_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.5-flash",
+] as const;
+const FREE_DAILY_SCAN_LIMIT = 15;
+const FREE_MONTHLY_SCAN_LIMIT = 150;
+const MAX_BASE64_LENGTH = 7_000_000; // ~5 MB binary cap
+
+function startOfUtcDayIso(): string {
+  const now = new Date();
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  ).toISOString();
+}
+
+function startOfUtcMonthIso(): string {
+  const now = new Date();
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
+  ).toISOString();
+}
+
+async function getUsageCounts(
+  supabase: Awaited<ReturnType<typeof createClient>>
+) {
+  const dayStart = startOfUtcDayIso();
+  const monthStart = startOfUtcMonthIso();
+
+  const [{ count: dailyCount }, { count: monthlyCount }] = await Promise.all([
+    supabase
+      .from("ai_usage_logs")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", dayStart),
+    supabase
+      .from("ai_usage_logs")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", monthStart),
+  ]);
+
+  return {
+    dailyUsed: dailyCount ?? 0,
+    dailyLimit: FREE_DAILY_SCAN_LIMIT,
+    monthlyUsed: monthlyCount ?? 0,
+    monthlyLimit: FREE_MONTHLY_SCAN_LIMIT,
+  };
+}
+
 const EXTRACTION_SCHEMA: Schema = {
   type: Type.OBJECT,
   properties: {
@@ -31,12 +85,12 @@ const EXTRACTION_SCHEMA: Schema = {
       type: Type.INTEGER,
       nullable: true,
       description:
-        "ID of the matching car from the family garage list based on VIN, license plate, or make/model, or null if uncertain.",
+        "ID of the matching car from the 3-car garage list based on VIN, license plate, or make/model, or null if uncertain.",
     },
     match_reason: {
       type: Type.STRING,
       description:
-        "Short explanation of how the car was matched (e.g., 'Matched VIN ...' or 'Matched plate AG-01-RCO').",
+        "Short explanation of how the car was matched (e.g., 'Matched VIN ...' or 'Matched plate AG-30-UAU').",
     },
     detected_vin: {
       type: Type.STRING,
@@ -46,12 +100,12 @@ const EXTRACTION_SCHEMA: Schema = {
     detected_plate: {
       type: Type.STRING,
       description:
-        "Romanian or EU registration plate (Nr. inmatriculare, e.g. AG-28-ABC) if visible, else empty string.",
+        "Romanian or EU registration plate (Nr. inmatriculare, e.g. AG-30-UAU) if visible, else empty string.",
     },
     detected_make_model: {
       type: Type.STRING,
       description:
-        "Detected vehicle brand & model if visible (e.g. 'Volkswagen Golf 7'), else empty string.",
+        "Detected vehicle brand & model if visible (e.g. 'Hyundai i30'), else empty string.",
     },
     odometer_km: {
       type: Type.INTEGER,
@@ -265,12 +319,27 @@ function deterministicMatchCar(
   };
 }
 
+export async function GET() {
+  const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  if (!claimsData?.claims) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const quota = await getUsageCounts(supabase);
+  return NextResponse.json({
+    ...quota,
+    model: ALLOWED_FREE_MODELS[0],
+  });
+}
+
 export async function POST(request: Request) {
   const startedAt = performance.now();
   try {
     const supabase = await createClient();
     const { data: claimsData } = await supabase.auth.getClaims();
-    if (!claimsData?.claims) {
+    const claims = claimsData?.claims;
+    if (!claims || !claims.sub) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -287,13 +356,40 @@ export async function POST(request: Request) {
       );
     }
 
+    if (body.base64Data.length > MAX_BASE64_LENGTH) {
+      return NextResponse.json(
+        {
+          error:
+            "Document exceeds the 5 MB free-tier scan limit. Please take a photo or upload a smaller PDF.",
+        },
+        { status: 413 }
+      );
+    }
+
+    // Check database-enforced $0 Free-Tier Quota Shield BEFORE calling Gemini
+    const quota = await getUsageCounts(supabase);
+    if (
+      quota.dailyUsed >= quota.dailyLimit ||
+      quota.monthlyUsed >= quota.monthlyLimit
+    ) {
+      metric("ai.document_extract", 1, { outcome: "quota_shield_blocked" });
+      return NextResponse.json(
+        {
+          error: `Free-Tier Quota Shield reached (${quota.dailyUsed}/${quota.dailyLimit} today, ${quota.monthlyUsed}/${quota.monthlyLimit} this month) to guarantee $0 API spend. You can enter the fields manually below or scan tomorrow.`,
+          code: "FREE_QUOTA_SHIELD",
+          quota,
+        },
+        { status: 429 }
+      );
+    }
+
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) {
       metric("ai.document_extract", 1, { outcome: "missing_api_key" });
       return NextResponse.json(
         {
           error:
-            "GEMINI_API_KEY is not configured yet. Add your Gemini API key in Vercel Environment Variables, or fill the fields manually below.",
+            "GEMINI_API_KEY is not configured yet. Add your free Google AI Studio key, or fill the fields manually below.",
           code: "MISSING_GEMINI_KEY",
         },
         { status: 503 }
@@ -310,7 +406,6 @@ export async function POST(request: Request) {
     const garageSummary = (cars ?? []).map((c) => ({
       id: c.id,
       nickname: c.nickname,
-      owner_slot: c.owner_slot,
       make: c.make,
       model: c.model,
       year: c.year,
@@ -319,24 +414,34 @@ export async function POST(request: Request) {
       current_km: c.current_km,
     }));
 
-    const ai = new GoogleGenAI({ apiKey });
-    const preferredModel =
-      process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+    // Strict allowlist: never permit Pro or paid-only models even if GEMINI_MODEL is misconfigured
+    const envModel = process.env.GEMINI_MODEL?.trim();
     const candidateModels = Array.from(
-      new Set([preferredModel, "gemini-3.5-flash-lite", "gemini-3.5-flash"])
+      new Set([
+        ...(envModel &&
+        (ALLOWED_FREE_MODELS as readonly string[]).includes(envModel)
+          ? [envModel]
+          : []),
+        ...ALLOWED_FREE_MODELS,
+      ])
     );
 
-    const systemInstruction = `You are an expert Romanian & European automotive document extractor for Miracol AutoLog AI (a 3-car family garage).
+    const ai = new GoogleGenAI({ apiKey });
+
+    const systemInstruction = `You are an expert Romanian & European automotive document extractor for Miracol AutoLog AI (3 cars managed by Rareș, Claudiu, and Mirela).
 Analyze the uploaded photo or PDF (Romanian factura/deviz service auto, bon fiscal, polita asigurare RCA, CASCO, certificat ITP / anexa RAR, Rovinieta CNAIR, talon / certificat de inmatriculare).
 Rules:
 1. Extract dates strictly as YYYY-MM-DD (Romanian documents use DD.MM.YYYY or DD/MM/YYYY — convert 28.12.2026 to 2026-12-28!).
 2. Convert Romanian currency labels ('lei', 'LEI', 'RON') to 'RON'. Use the total WITH VAT ('Total de plata cu TVA' / 'Prima totala').
-3. Extract exact 17-char VIN ('Serie sasiu' / 'Nr. identificare') and Romanian license plate ('Nr. inmatriculare', e.g. 'AG 12 ABC' -> 'AG-12-ABC').
-4. Match against this family garage list if VIN, license plate, or make/model corresponds:
+3. Extract exact 17-char VIN ('Serie sasiu' / 'Nr. identificare') and Romanian license plate ('Nr. inmatriculare', e.g. 'AG 30 UAU' -> 'AG-30-UAU').
+4. Match against this 3-car garage list if VIN, license plate, or make/model corresponds:
 ${JSON.stringify(garageSummary, null, 2)}
 5. Because we do NOT store the raw image/PDF file, populate extracted_text with a comprehensive, clean text transcript of all key details from the document (issuer, policy/invoice numbers, dates, coverages, inspector station, parts/codes, labor, and totals).`;
 
     let rawText: string | undefined;
+    let usedModel: string = ALLOWED_FREE_MODELS[0];
+    let promptTokens = 0;
+    let outputTokens = 0;
     let lastError: unknown;
 
     for (const modelName of candidateModels) {
@@ -362,6 +467,7 @@ ${JSON.stringify(garageSummary, null, 2)}
           config: {
             systemInstruction,
             temperature: 0.1,
+            maxOutputTokens: 1536,
             thinkingConfig: { thinkingBudget: 0 },
             responseMimeType: "application/json",
             responseSchema: EXTRACTION_SCHEMA,
@@ -369,6 +475,9 @@ ${JSON.stringify(garageSummary, null, 2)}
         });
         if (response.text) {
           rawText = response.text;
+          usedModel = modelName;
+          promptTokens = response.usageMetadata?.promptTokenCount ?? 0;
+          outputTokens = response.usageMetadata?.candidatesTokenCount ?? 0;
           break;
         }
       } catch (err) {
@@ -381,6 +490,13 @@ ${JSON.stringify(garageSummary, null, 2)}
         ? lastError
         : new Error("Gemini returned an empty response");
     }
+
+    await supabase.from("ai_usage_logs").insert({
+      user_id: String(claims.sub),
+      model: usedModel,
+      prompt_tokens: promptTokens,
+      output_tokens: outputTokens,
+    });
 
     const parsed = JSON.parse(rawText) as ExtractedDocumentDraft;
     const match = deterministicMatchCar(
@@ -416,7 +532,15 @@ ${JSON.stringify(garageSummary, null, 2)}
       doc_category: parsed.doc_category || "other",
     });
 
-    return NextResponse.json({ draft: parsed });
+    return NextResponse.json({
+      draft: parsed,
+      quota: {
+        dailyUsed: quota.dailyUsed + 1,
+        dailyLimit: quota.dailyLimit,
+        monthlyUsed: quota.monthlyUsed + 1,
+        monthlyLimit: quota.monthlyLimit,
+      },
+    });
   } catch (err) {
     metric("ai.document_extract", 1, { outcome: "error" });
     const message =

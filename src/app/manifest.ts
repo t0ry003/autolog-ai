@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Miracol AutoLog AI — Family Garage, ITP, RCA & Service Vault",
+    name: "Miracol AutoLog AI — 3-Car Service, ITP & RCA Vault",
     short_name: "Miracol AutoLog",
     description:
-      "AI-powered car maintenance, ITP, RCA, Rovinietă & service history tracker for our 3 family cars.",
+      "Private AI-powered car maintenance, ITP, RCA, Rovinietă & service history tracker for Rareș, Claudiu, and Mirela.",
     start_url: "/",
     display: "standalone",
     background_color: "#09090b",

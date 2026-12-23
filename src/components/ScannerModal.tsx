@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Camera,
@@ -8,6 +8,7 @@ import {
   FileText,
   Loader2,
   Plus,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
@@ -159,6 +160,32 @@ export function ScannerModal({
   const [syncCarIdentity, setSyncCarIdentity] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [quota, setQuota] = useState<{
+    dailyUsed: number;
+    dailyLimit: number;
+    monthlyUsed: number;
+    monthlyLimit: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/extract")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data && typeof data.dailyUsed === "number") {
+          setQuota({
+            dailyUsed: data.dailyUsed,
+            dailyLimit: data.dailyLimit,
+            monthlyUsed: data.monthlyUsed,
+            monthlyLimit: data.monthlyLimit,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleFileSelected(file: File) {
     setErrorMsg(null);
@@ -182,8 +209,18 @@ export function ScannerModal({
 
       const payload = (await res.json()) as {
         draft?: ExtractedDocumentDraft;
+        quota?: {
+          dailyUsed: number;
+          dailyLimit: number;
+          monthlyUsed: number;
+          monthlyLimit: number;
+        };
         error?: string;
       };
+
+      if (payload.quota) {
+        setQuota(payload.quota);
+      }
 
       if (!res.ok || !payload.draft) {
         setErrorMsg(
@@ -379,13 +416,26 @@ export function ScannerModal({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-8 w-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {quota && (
+              <span
+                title={`Hard $0 Free-Tier Shield: ${quota.dailyUsed}/${quota.dailyLimit} daily scans, ${quota.monthlyUsed}/${quota.monthlyLimit} monthly scans`}
+                className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>
+                  $0 Free Shield · {quota.dailyUsed}/{quota.dailyLimit} today
+                </span>
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-8 w-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <div className="p-5 overflow-y-auto space-y-5">
@@ -549,7 +599,7 @@ export function ScannerModal({
 
                 <div>
                   <label className="block text-xs font-medium text-zinc-300 mb-1">
-                    Assigned Family Car
+                    Assigned Car
                   </label>
                   <select
                     value={draft.matched_car_id ?? ""}

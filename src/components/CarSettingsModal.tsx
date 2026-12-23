@@ -227,21 +227,21 @@ export function CarSettingsModal({
       const { error } = await supabase
         .from("family_members")
         .update({
-          display_name: m.display_name.trim() || m.role_label,
-          invited_email: cleanEmail || null,
+          display_name: m.display_name.trim() || "User",
+          ...(m.isClaimed ? {} : { invited_email: cleanEmail || null }),
           default_car_id: m.default_car_id,
           notify_email: m.notify_email,
         })
         .eq("id", m.id);
       if (error) {
         setSaving(false);
-        setStatusMsg(`Error saving ${m.role_label}: ${error.message}`);
+        setStatusMsg(`Error saving ${m.display_name}: ${error.message}`);
         return;
       }
     }
 
     setSaving(false);
-    setStatusMsg("Saved family accounts & default car assignments.");
+    setStatusMsg("Saved user accounts & default car assignments.");
     onSaved();
   }
 
@@ -253,6 +253,7 @@ export function CarSettingsModal({
       const data = (await res.json()) as {
         sentCount?: number;
         deliveredRecipients?: string[];
+        inviteLinksSentTo?: string[];
         sandboxSkippedRecipients?: string[];
         warningMessage?: string;
         skippedReason?: string;
@@ -268,8 +269,14 @@ export function CarSettingsModal({
           data.deliveredRecipients && data.deliveredRecipients.length > 0
             ? ` (${data.deliveredRecipients.join(", ")})`
             : "";
+        const invites =
+          data.inviteLinksSentTo && data.inviteLinksSentTo.length > 0
+            ? ` — included personal registration links for ${data.inviteLinksSentTo.join(
+                " & "
+              )}`
+            : "";
         setStatusMsg(
-          `Sent test expiration digest to ${data.sentCount ?? 0} family inbox(es)${list}!`
+          `Sent digest to ${data.sentCount ?? 0} inbox(es)${list}${invites}!`
         );
       }
     } catch (err) {
@@ -302,7 +309,7 @@ export function CarSettingsModal({
               }`}
             >
               <Users className="h-3.5 w-3.5" />
-              Family &amp; Email Alerts
+              Users &amp; Alerts (3)
             </button>
           </div>
 
@@ -625,10 +632,16 @@ export function CarSettingsModal({
           ) : (
             <form onSubmit={saveFamily} className="space-y-4">
               <p className="text-xs text-zinc-400">
-                Add Dad&apos;s and Mom&apos;s email addresses below. When they
-                sign in on <span className="font-mono text-zinc-200">/login</span>
-                , the dashboard opens automatically to their default car while
-                still letting everyone inspect all 3 cars.
+                Strictly 3 separate accounts:{" "}
+                <strong className="text-zinc-200">
+                  Rareș, Claudiu, and Mirela
+                </strong>
+                . Public registration is disabled — clicking{" "}
+                <strong className="text-zinc-200">
+                  Send Digest &amp; Register Links
+                </strong>{" "}
+                emails the garage status digest plus a private 7-day
+                password-setup link to any account not yet activated.
               </p>
 
               <div className="space-y-3">
@@ -638,17 +651,19 @@ export function CarSettingsModal({
                     className="rounded-xl bg-zinc-950 border border-zinc-800 p-3.5 space-y-2.5"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-sky-400">
-                        {m.role_label}
+                      <span className="text-xs font-semibold tracking-wide text-sky-400">
+                        {m.display_name || `User ${idx + 1}`}
                       </span>
                       <span
                         className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
                           m.isClaimed
                             ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                            : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                            : "bg-amber-500/15 text-amber-300 border-amber-500/30"
                         }`}
                       >
-                        {m.isClaimed ? "Account Linked" : "Invite Ready"}
+                        {m.isClaimed
+                          ? "Password Active"
+                          : "Pending Register Link"}
                       </span>
                     </div>
 
@@ -665,13 +680,19 @@ export function CarSettingsModal({
                             )
                           )
                         }
-                        placeholder="Display Name"
+                        placeholder="User Name"
                         className="rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-1.5 text-xs"
                       />
                       <div className="relative">
                         <Mail className="h-3.5 w-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                         <input
                           type="email"
+                          readOnly={m.isClaimed}
+                          title={
+                            m.isClaimed
+                              ? "Active login email (password already created)"
+                              : "Invitation email for personal registration link"
+                          }
                           value={m.invited_email}
                           onChange={(e) =>
                             setMembersForm((list) =>
@@ -682,8 +703,12 @@ export function CarSettingsModal({
                               )
                             )
                           }
-                          placeholder="family@email.com"
-                          className="w-full rounded-lg bg-zinc-900 border border-zinc-800 pl-8 pr-2.5 py-1.5 text-xs"
+                          placeholder="user@email.com"
+                          className={`w-full rounded-lg bg-zinc-900 border border-zinc-800 pl-8 pr-2.5 py-1.5 text-xs ${
+                            m.isClaimed
+                              ? "text-zinc-400 cursor-not-allowed"
+                              : ""
+                          }`}
                         />
                       </div>
                       <select
@@ -743,7 +768,11 @@ export function CarSettingsModal({
                   className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Send className="h-3.5 w-3.5 text-sky-400" />
-                  {sendingDigest ? "Sending…" : "Send Test Email Digest"}
+                  {sendingDigest
+                    ? "Sending…"
+                    : membersForm.some((m) => !m.isClaimed)
+                    ? "Send Digest & Register Links"
+                    : "Send Email Digest"}
                 </button>
 
                 <button
@@ -751,7 +780,7 @@ export function CarSettingsModal({
                   disabled={saving}
                   className="px-5 py-2 rounded-xl bg-zinc-100 text-zinc-950 text-xs font-semibold cursor-pointer"
                 >
-                  {saving ? "Saving…" : "Save Family Accounts"}
+                  {saving ? "Saving…" : "Save Users & Defaults"}
                 </button>
               </div>
             </form>

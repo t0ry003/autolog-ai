@@ -44,6 +44,8 @@ export async function updateSession(request: NextRequest) {
 
   const isPublicPath =
     pathname.startsWith("/login") ||
+    pathname.startsWith("/register") ||
+    pathname.startsWith("/api/auth/register") ||
     pathname.startsWith("/auth") ||
     pathname === "/manifest.webmanifest";
 

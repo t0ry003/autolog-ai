@@ -12,6 +12,57 @@ export type Database = {
   };
   public: {
     Tables: {
+      account_invites: {
+        Row: {
+          created_at: string;
+          expires_at: string;
+          invited_email: string;
+          member_id: number;
+          token_hash: string;
+        };
+        Insert: {
+          created_at?: string;
+          expires_at: string;
+          invited_email: string;
+          member_id: number;
+          token_hash: string;
+        };
+        Update: {
+          created_at?: string;
+          expires_at?: string;
+          invited_email?: string;
+          member_id?: number;
+          token_hash?: string;
+        };
+        Relationships: [];
+      };
+      ai_usage_logs: {
+        Row: {
+          created_at: string;
+          id: number;
+          model: string;
+          output_tokens: number;
+          prompt_tokens: number;
+          user_id: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          id?: never;
+          model: string;
+          output_tokens?: number;
+          prompt_tokens?: number;
+          user_id?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          id?: never;
+          model?: string;
+          output_tokens?: number;
+          prompt_tokens?: number;
+          user_id?: string | null;
+        };
+        Relationships: [];
+      };
       cars: {
         Row: {
           accent_color: string;

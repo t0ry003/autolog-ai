@@ -333,7 +333,7 @@ export function GarageDashboard({
                   Miracol AutoLog AI
                 </span>
                 <span className="hidden sm:inline-flex text-[11px] font-mono px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300">
-                  {currentMember.display_name} ({currentMember.role_label})
+                  {currentMember.display_name}
                 </span>
               </div>
               <p className="text-[11px] text-zinc-400 truncate">{userEmail}</p>
@@ -353,11 +353,11 @@ export function GarageDashboard({
             <button
               type="button"
               onClick={() => setSettingsModal({ open: true, tab: "family" })}
-              title="Family Accounts & Email Alerts"
+              title="Users & Email Alerts (Rareș · Claudiu · Mirela)"
               className="h-9 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Users className="h-3.5 w-3.5 text-sky-400" />
-              <span className="hidden md:inline">Family &amp; Alerts</span>
+              <span className="hidden md:inline">Users &amp; Alerts</span>
             </button>
 
             <form action="/auth/signout" method="post">
@@ -380,7 +380,7 @@ export function GarageDashboard({
               <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-amber-200 uppercase tracking-wider">
-                  Upcoming Family Garage Expirations ({urgentFleetAlerts.length})
+                  Upcoming Garage Expirations ({urgentFleetAlerts.length})
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {urgentFleetAlerts.map((a) => (
@@ -472,7 +472,7 @@ export function GarageDashboard({
                     </span>
                     {isMyDefault ? (
                       <span className="text-[10px] font-mono text-sky-400 shrink-0">
-                        Your Car
+                        {currentMember.display_name} · Default
                       </span>
                     ) : ownerMember ? (
                       <span className="text-[10px] font-mono text-zinc-400 shrink-0">
@@ -498,7 +498,7 @@ export function GarageDashboard({
                 <Users className="h-4 w-4 text-sky-400" />
               </div>
               <p className="text-xs text-zinc-400 my-1">
-                Combined household history &amp; total costs
+                Combined 3-car history &amp; total costs
               </p>
               <span className="text-[11px] font-mono text-zinc-500">
                 {serviceRecords.length + complianceItems.length} total records
@@ -883,7 +883,7 @@ export function GarageDashboard({
             <div>
               <h2 className="text-base font-semibold">
                 {selectedView === "fleet"
-                  ? "Complete 3-Car Household History"
+                  ? "Complete 3-Car History"
                   : `${activeCar?.nickname} — Service & Document History`}
               </h2>
               <p className="text-xs text-zinc-400">
@@ -1283,9 +1283,9 @@ export function UnauthorizedHouseholdScreen({ email }: { email: string }) {
         </h1>
         <p className="text-xs text-zinc-400 leading-relaxed">
           You signed in as <strong className="text-zinc-200">{email}</strong>,
-          which isn&apos;t listed in the 3 household slots (Me, Dad, Mom) yet.
-          Ask Rareș to add this email under{" "}
-          <strong className="text-zinc-200">Family &amp; Alerts</strong>.
+          which isn&apos;t one of the 3 authorized accounts (Rareș, Claudiu,
+          Mirela). Ask Rareș to check{" "}
+          <strong className="text-zinc-200">Users &amp; Alerts</strong>.
         </p>
         <form action="/auth/signout" method="post">
           <button

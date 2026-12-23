@@ -1,10 +1,13 @@
+import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { metric } from "@vercel/functions";
 import nodemailer from "nodemailer";
 import { COMPLIANCE_META, daysUntil, formatDateRo } from "@/lib/format";
+import { createAdminClient } from "@/lib/supabase/server";
 import type { ComplianceType, Database } from "@/types/database";
 
 const MILESTONES = [30, 14, 7, 1, 0] as const;
+const DEFAULT_APP_ORIGIN = "https://autolog-ai.vercel.app";
 
 export interface AlertCandidate {
   targetKind: "compliance" | "service";
@@ -29,8 +32,17 @@ export async function runExpirationNotifications(opts: {
   supabase: SupabaseClient<Database>;
   executionId?: string;
   forceTestDigest?: boolean;
+  appOrigin?: string;
 }) {
-  const { supabase, executionId = "manual", forceTestDigest = false } = opts;
+  const {
+    supabase,
+    executionId = "manual",
+    forceTestDigest = false,
+    appOrigin = process.env.NEXT_PUBLIC_APP_URL?.trim() || DEFAULT_APP_ORIGIN,
+  } = opts;
+
+  const cleanOrigin = appOrigin.replace(/\/+$/, "");
+  const adminSupabase = createAdminClient();
 
   const [
     { data: cars, error: carsErr },
@@ -40,7 +52,11 @@ export async function runExpirationNotifications(opts: {
     { data: sentLogs },
   ] = await Promise.all([
     supabase.from("cars").select("*"),
-    supabase.from("family_members").select("*").eq("notify_email", true),
+    supabase
+      .from("family_members")
+      .select("*")
+      .eq("notify_email", true)
+      .order("id", { ascending: true }),
     supabase.from("compliance_items").select("*").eq("is_active", true),
     supabase
       .from("service_records")
@@ -57,8 +73,13 @@ export async function runExpirationNotifications(opts: {
   const carMap = new Map((cars ?? []).map((c) => [c.id, c]));
   const recipients = (members ?? [])
     .map((m) => ({
+      memberId: m.id,
       name: m.display_name,
       email: (m.invited_email || "").trim().toLowerCase(),
+      isRegistered: Boolean(m.user_id),
+      defaultCarName:
+        (m.default_car_id ? carMap.get(m.default_car_id)?.nickname : null) ||
+        "your assigned car",
     }))
     .filter((r) => r.email.includes("@"));
 
@@ -137,6 +158,7 @@ export async function runExpirationNotifications(opts: {
       sentCount: 0,
       provider: "none" as const,
       deliveredRecipients: [] as string[],
+      inviteLinksSentTo: [] as string[],
       sandboxSkippedRecipients: [] as string[],
       failedRecipients: [] as string[],
       recipients: recipients.map((r) => r.email),
@@ -160,6 +182,7 @@ export async function runExpirationNotifications(opts: {
 
   let sentCount = 0;
   const deliveredRecipients: string[] = [];
+  const inviteLinksSentTo: string[] = [];
   const sandboxSkippedRecipients: string[] = [];
   const failedRecipients: string[] = [];
   let lastFatalError: string | null = null;
@@ -175,6 +198,35 @@ export async function runExpirationNotifications(opts: {
         );
 
     if (unsent.length === 0 && !forceTestDigest) continue;
+
+    // Mint a fresh 7-day personal registration link if this user hasn't set up their account yet
+    let registerLink: string | null = null;
+    if (!recipient.isRegistered && adminSupabase) {
+      const rawToken = crypto.randomBytes(32).toString("hex");
+      const tokenHash = crypto
+        .createHash("sha256")
+        .update(rawToken)
+        .digest("hex");
+      const expiresAt = new Date(
+        Date.now() + 7 * 24 * 60 * 60 * 1000
+      ).toISOString();
+
+      const { error: invErr } = await adminSupabase
+        .from("account_invites")
+        .upsert(
+          {
+            member_id: recipient.memberId,
+            invited_email: recipient.email,
+            token_hash: tokenHash,
+            expires_at: expiresAt,
+          },
+          { onConflict: "member_id" }
+        );
+
+      if (!invErr) {
+        registerLink = `${cleanOrigin}/register?token=${rawToken}`;
+      }
+    }
 
     const rowsHtml =
       unsent.length > 0
@@ -196,18 +248,46 @@ export async function runExpirationNotifications(opts: {
               </tr>`;
             })
             .join("")
-        : `<tr><td colspan="4" style="padding:14px;color:#a1a1aa;">All 3 family cars are completely up-to-date — no expirations within the next 30 days!</td></tr>`;
+        : `<tr><td colspan="4" style="padding:14px;color:#a1a1aa;">All 3 cars are completely up-to-date — no expirations within the next 30 days!</td></tr>`;
 
-    const subject = forceTestDigest
-      ? `[Miracol AutoLog AI] Family Garage Status Digest (${unsent.length} upcoming within 30d)`
+    const inviteBannerHtml = registerLink
+      ? `
+        <div style="margin:0 0 22px;padding:18px;border-radius:12px;background:#0c1929;border:1px solid #0284c7;">
+          <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#e0f2fe;">
+            Activate Your Personal Account, ${recipient.name}
+          </p>
+          <p style="margin:0 0 14px;font-size:13px;color:#bae6fd;line-height:1.5;">
+            Your email (<strong>${recipient.email}</strong>) is one of the 3 authorized accounts on <strong>Miracol AutoLog AI</strong> (Rareș · Claudiu · Mirela). Click below to choose your password — your dashboard opens directly to <strong>${recipient.defaultCarName}</strong> while letting you inspect all 3 cars:
+          </p>
+          <a href="${registerLink}" style="display:inline-block;padding:10px 18px;border-radius:10px;background:#38bdf8;color:#09090b;font-weight:700;font-size:13px;text-decoration:none;">
+            Create Password &amp; Sign In &rarr;
+          </a>
+          <p style="margin:10px 0 0;font-size:11px;color:#7dd3fc;">
+            Private 7-day registration link (public registration is disabled).
+          </p>
+        </div>
+      `
+      : `
+        <div style="margin:18px 0 0;text-align:right;">
+          <a href="${cleanOrigin}/login" style="display:inline-block;padding:9px 16px;border-radius:10px;background:#27272a;color:#fafafa;font-weight:600;font-size:12px;text-decoration:none;border:1px solid #3f3f46;">
+            Open Miracol AutoLog AI &rarr;
+          </a>
+        </div>
+      `;
+
+    const subject = registerLink
+      ? `[Miracol AutoLog AI] Garage Digest + Activate Your Account (${recipient.name})`
+      : forceTestDigest
+      ? `[Miracol AutoLog AI] Garage Status Digest (${unsent.length} upcoming within 30d)`
       : `[Miracol AutoLog AI] ${unsent.length} Car Expiration Reminder${
           unsent.length > 1 ? "s" : ""
         } (${unsent[0].carNickname})`;
 
     const html = `
       <div style="font-family:Inter,-apple-system,sans-serif;background:#09090b;color:#fafafa;padding:28px;border-radius:16px;max-width:640px;margin:0 auto;">
-        <h2 style="margin:0 0 6px;font-size:20px;">Miracol AutoLog AI · Family Garage</h2>
-        <p style="margin:0 0 20px;color:#a1a1aa;font-size:14px;">Hi ${recipient.name}, here are your upcoming ITP, RCA, Rovinietă &amp; scheduled service deadlines across our 3 family cars:</p>
+        <h2 style="margin:0 0 6px;font-size:20px;">Miracol AutoLog AI</h2>
+        <p style="margin:0 0 20px;color:#a1a1aa;font-size:14px;">Hi ${recipient.name}, here are the upcoming ITP, RCA, Rovinietă &amp; scheduled service deadlines across our 3 cars:</p>
+        ${registerLink ? inviteBannerHtml : ""}
         <table style="width:100%;border-collapse:collapse;font-size:13px;background:#111114;border:1px solid #27272a;border-radius:10px;overflow:hidden;">
           <thead>
             <tr style="background:#18181b;color:#a1a1aa;text-align:left;">
@@ -219,6 +299,7 @@ export async function runExpirationNotifications(opts: {
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
+        ${!registerLink ? inviteBannerHtml : ""}
       </div>
     `;
 
@@ -266,6 +347,9 @@ export async function runExpirationNotifications(opts: {
 
       sentCount++;
       deliveredRecipients.push(recipient.email);
+      if (registerLink) {
+        inviteLinksSentTo.push(recipient.name);
+      }
       metric("notifications.email_sent", 1, { outcome: "success" });
 
       if (!forceTestDigest && unsent.length > 0) {
@@ -297,17 +381,16 @@ export async function runExpirationNotifications(opts: {
 
   const warningMessage =
     sandboxSkippedRecipients.length > 0
-      ? `Resend sandbox (onboarding@resend.dev) delivered to ${
+      ? `Resend sandbox delivered to ${
           deliveredRecipients.join(", ") || "owner inbox"
-        }, and skipped ${sandboxSkippedRecipients.join(
-          ", "
-        )} (Resend requires either a verified custom domain or GMAIL_APP_PASSWORD to email external addresses).`
+        }, and skipped ${sandboxSkippedRecipients.join(", ")}.`
       : undefined;
 
   return {
     sentCount,
     provider: useGmailSmtp ? ("gmail_smtp" as const) : ("resend" as const),
     deliveredRecipients,
+    inviteLinksSentTo,
     sandboxSkippedRecipients,
     failedRecipients,
     recipients: recipients.map((r) => r.email),
