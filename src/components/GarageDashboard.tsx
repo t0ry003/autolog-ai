@@ -40,6 +40,11 @@ import {
 } from "@/lib/format";
 import { ScannerModal } from "@/components/ScannerModal";
 import { CarSettingsModal } from "@/components/CarSettingsModal";
+import {
+  BrowserNotificationPopup,
+  BrowserPushHeaderButton,
+  useBrowserNotifications,
+} from "@/components/BrowserNotificationBar";
 import type {
   CarRow,
   ComplianceItemRow,
@@ -309,6 +314,19 @@ export function GarageDashboard({
     return alerts;
   }, [cars, complianceItems]);
 
+  const pushState = useBrowserNotifications(
+    useMemo(
+      () =>
+        urgentFleetAlerts.map((a) => ({
+          id: a.id,
+          carNickname: a.car.nickname,
+          title: a.title,
+          days: a.days,
+        })),
+      [urgentFleetAlerts]
+    )
+  );
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 pb-24">
       <div
@@ -350,6 +368,8 @@ export function GarageDashboard({
               <span>Scan Receipt / RCA / ITP</span>
             </button>
 
+            <BrowserPushHeaderButton state={pushState} />
+
             <button
               type="button"
               onClick={() => setSettingsModal({ open: true, tab: "family" })}
@@ -374,6 +394,8 @@ export function GarageDashboard({
       </header>
 
       <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 space-y-6">
+        <BrowserNotificationPopup state={pushState} />
+
         {urgentFleetAlerts.length > 0 && (
           <div className="rounded-2xl bg-amber-500/10 border border-amber-500/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">

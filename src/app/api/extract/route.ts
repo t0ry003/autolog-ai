@@ -3,18 +3,26 @@ import { GoogleGenAI, Type, type Schema } from "@google/genai";
 import { metric } from "@vercel/functions";
 import { createClient } from "@/lib/supabase/server";
 import { normalizePlate, normalizeVin } from "@/lib/format";
+import {
+  requireAuthorizedMember,
+  sanitizeErrorMessage,
+  verifySameOrigin,
+} from "@/lib/security";
 import type { CarRow, ExtractedDocumentDraft } from "@/types/database";
 
 /**
  * Hard $0 Free-Tier Guardrails:
- * 1. Strictly allow only free-tier-eligible Flash-Lite / Flash models (never Pro or paid-only models).
+ * 1. Strictly allow only free-tier-eligible models matching Google AI Studio's Free Tier:
+ *    - gemini-3.5-flash-lite (primary: 500 RPD / 15 RPM / 250K TPM free)
+ *    - gemini-3.6-flash & gemini-3.8-flash (fallback: 20 RPD / 5 RPM / 250K TPM free)
  * 2. Hard daily (15/day) and monthly (150/month) circuit-breaker caps stored in Postgres,
  *    staying far inside Google AI Studio's Free Tier allowance and preventing any accidental spend.
  * 3. Zero thinking budget (thinkingBudget: 0) + capped output tokens (1536) + max image payload check.
  */
 const ALLOWED_FREE_MODELS = [
   "gemini-3.5-flash-lite",
-  "gemini-3.5-flash",
+  "gemini-3.6-flash",
+  "gemini-3.8-flash",
 ] as const;
 const FREE_DAILY_SCAN_LIMIT = 15;
 const FREE_MONTHLY_SCAN_LIMIT = 150;
@@ -321,8 +329,8 @@ function deterministicMatchCar(
 
 export async function GET() {
   const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  if (!claimsData?.claims) {
+  const auth = await requireAuthorizedMember(supabase);
+  if (!auth) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -334,12 +342,15 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
+
   const startedAt = performance.now();
   try {
     const supabase = await createClient();
-    const { data: claimsData } = await supabase.auth.getClaims();
-    const claims = claimsData?.claims;
-    if (!claims || !claims.sub) {
+    const auth = await requireAuthorizedMember(supabase);
+    if (!auth) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -492,7 +503,7 @@ ${JSON.stringify(garageSummary, null, 2)}
     }
 
     await supabase.from("ai_usage_logs").insert({
-      user_id: String(claims.sub),
+      user_id: auth.userId,
       model: usedModel,
       prompt_tokens: promptTokens,
       output_tokens: outputTokens,
@@ -543,11 +554,15 @@ ${JSON.stringify(garageSummary, null, 2)}
     });
   } catch (err) {
     metric("ai.document_extract", 1, { outcome: "error" });
-    const message =
-      err instanceof Error
-        ? err.message
-        : "Failed to extract document with Gemini";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: sanitizeErrorMessage(
+          err,
+          "Failed to extract document with Gemini"
+        ),
+      },
+      { status: 500 }
+    );
   } finally {
     metric("ai.document_extract.duration_ms", performance.now() - startedAt);
   }

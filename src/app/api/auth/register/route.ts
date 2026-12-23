@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { metric } from "@vercel/functions";
 import { createAdminClient } from "@/lib/supabase/server";
+import { sanitizeErrorMessage, verifySameOrigin } from "@/lib/security";
 
 const TOKEN_HEX_RE = /^[a-f0-9]{64}$/i;
 
@@ -97,6 +98,10 @@ export async function GET(request: NextRequest) {
  * (Rareș, Claudiu, Mirela) with email + password confirmed immediately.
  */
 export async function POST(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
+
   try {
     const body = (await request.json()) as {
       token?: string;
@@ -225,8 +230,11 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     metric("auth.account_registered", 1, { outcome: "error" });
-    const message =
-      err instanceof Error ? err.message : "Failed to complete registration";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: sanitizeErrorMessage(err, "Failed to complete registration"),
+      },
+      { status: 500 }
+    );
   }
 }

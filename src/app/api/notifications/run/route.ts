@@ -1,14 +1,37 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { runExpirationNotifications } from "@/lib/notifications";
+import {
+  requireAuthorizedMember,
+  sanitizeErrorMessage,
+  verifySameOrigin,
+} from "@/lib/security";
+
+let lastManualDigestAt = 0;
 
 export async function POST(request: NextRequest) {
+  if (!verifySameOrigin(request)) {
+    return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+  }
+
   try {
     const supabase = await createClient();
-    const { data: claimsData } = await supabase.auth.getClaims();
-    if (!claimsData?.claims) {
+    const auth = await requireAuthorizedMember(supabase);
+    if (!auth) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const now = Date.now();
+    if (now - lastManualDigestAt < 15_000) {
+      return NextResponse.json(
+        {
+          error:
+            "Please wait 15 seconds before sending another manual digest.",
+        },
+        { status: 429 }
+      );
+    }
+    lastManualDigestAt = now;
 
     const appOrigin =
       process.env.NEXT_PUBLIC_APP_URL?.trim() ||
@@ -18,15 +41,18 @@ export async function POST(request: NextRequest) {
 
     const result = await runExpirationNotifications({
       supabase,
-      executionId: `manual-${Date.now()}`,
+      executionId: `manual-${now}`,
       forceTestDigest: true,
       appOrigin,
     });
 
     return NextResponse.json(result);
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to run expiration digest";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: sanitizeErrorMessage(err, "Failed to run expiration digest"),
+      },
+      { status: 500 }
+    );
   }
 }

@@ -47,7 +47,8 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/register") ||
     pathname.startsWith("/api/auth/register") ||
     pathname.startsWith("/auth") ||
-    pathname === "/manifest.webmanifest";
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/sw.js";
 
   if (!claims && !isPublicPath) {
     if (pathname.startsWith("/api/")) {

@@ -1,9 +1,11 @@
+import "server-only";
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { metric } from "@vercel/functions";
 import nodemailer from "nodemailer";
 import { COMPLIANCE_META, daysUntil, formatDateRo } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/server";
+import { sendPushToSubscriptions } from "@/lib/webpush";
 import type { ComplianceType, Database } from "@/types/database";
 
 const MILESTONES = [30, 14, 7, 1, 0] as const;
@@ -388,6 +390,45 @@ export async function runExpirationNotifications(opts: {
 
   return {
     sentCount,
+    pushSentCount: await (async () => {
+      if (!adminSupabase || (candidates.length === 0 && !forceTestDigest)) {
+        return 0;
+      }
+      const { data: pushSubs } = await adminSupabase
+        .from("push_subscriptions")
+        .select("*");
+      if (!pushSubs || pushSubs.length === 0) return 0;
+
+      const summaryBody =
+        candidates.length > 0
+          ? candidates
+              .slice(0, 3)
+              .map(
+                (c) =>
+                  `${c.carNickname}: ${c.label} (${
+                    c.daysLeft < 0
+                      ? `expired ${Math.abs(c.daysLeft)}d ago`
+                      : c.daysLeft === 0
+                      ? "today!"
+                      : `${c.daysLeft}d left`
+                  })`
+              )
+              .join(" · ")
+          : "All 3 cars (i30, i40, Ioniq) are up-to-date — 0 expirations within 30 days!";
+
+      const pushRes = await sendPushToSubscriptions(adminSupabase, pushSubs, {
+        title:
+          candidates.length > 0
+            ? `Miracol AutoLog AI · ${candidates.length} Upcoming Expiration${
+                candidates.length > 1 ? "s" : ""
+              }`
+            : "Miracol AutoLog AI · Garage Digest",
+        body: summaryBody,
+        tag: "miracol-autolog-digest",
+        url: "/",
+      });
+      return pushRes.sent;
+    })(),
     provider: useGmailSmtp ? ("gmail_smtp" as const) : ("resend" as const),
     deliveredRecipients,
     inviteLinksSentTo,
