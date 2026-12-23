@@ -15,6 +15,7 @@ export type Database = {
       cars: {
         Row: {
           accent_color: string;
+          avatar_path: string;
           created_at: string;
           current_km: number;
           engine_spec: string;
@@ -37,6 +38,7 @@ export type Database = {
         };
         Insert: {
           accent_color?: string;
+          avatar_path?: string;
           created_at?: string;
           current_km?: number;
           engine_spec?: string;
@@ -59,6 +61,7 @@ export type Database = {
         };
         Update: {
           accent_color?: string;
+          avatar_path?: string;
           created_at?: string;
           current_km?: number;
           engine_spec?: string;
@@ -89,6 +92,7 @@ export type Database = {
           currency: string;
           document_id: number | null;
           expires_at: string;
+          extracted_text: string;
           id: number;
           is_active: boolean;
           item_type: string;
@@ -107,6 +111,7 @@ export type Database = {
           currency?: string;
           document_id?: number | null;
           expires_at: string;
+          extracted_text?: string;
           id?: never;
           is_active?: boolean;
           item_type: string;
@@ -125,6 +130,7 @@ export type Database = {
           currency?: string;
           document_id?: number | null;
           expires_at?: string;
+          extracted_text?: string;
           id?: never;
           is_active?: boolean;
           item_type?: string;
@@ -255,6 +261,7 @@ export type Database = {
           created_at: string;
           currency: string;
           document_id: number | null;
+          extracted_text: string;
           id: number;
           invoice_number: string;
           line_items: NonNullable<Json>;
@@ -274,6 +281,7 @@ export type Database = {
           created_at?: string;
           currency?: string;
           document_id?: number | null;
+          extracted_text?: string;
           id?: never;
           invoice_number?: string;
           line_items?: NonNullable<Json>;
@@ -293,6 +301,7 @@ export type Database = {
           created_at?: string;
           currency?: string;
           document_id?: number | null;
+          extracted_text?: string;
           id?: never;
           invoice_number?: string;
           line_items?: NonNullable<Json>;
@@ -326,7 +335,6 @@ export type CarRow = Database["public"]["Tables"]["cars"]["Row"];
 export type FamilyMemberRow = Database["public"]["Tables"]["family_members"]["Row"];
 export type ComplianceItemRow = Database["public"]["Tables"]["compliance_items"]["Row"];
 export type ServiceRecordRow = Database["public"]["Tables"]["service_records"]["Row"];
-export type DocumentRow = Database["public"]["Tables"]["documents"]["Row"];
 
 export interface ServiceLineItem {
   name: string;
@@ -377,14 +385,12 @@ export interface ExtractedDocumentDraft {
   odometer_km: number | null;
   cost_amount: number;
   currency: "RON" | "EUR" | "USD";
-  // Compliance fields
   compliance_type: ComplianceType;
   title: string;
   provider: string;
   policy_or_series: string;
   valid_from: string | null;
   expires_at: string | null;
-  // Service fields
   service_date: string | null;
   service_type: ServiceCategory;
   workshop_name: string;
@@ -393,5 +399,6 @@ export interface ExtractedDocumentDraft {
   next_due_km: number | null;
   next_due_date: string | null;
   notes: string;
+  extracted_text: string;
   confidence: number;
 }

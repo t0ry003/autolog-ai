@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  AlertTriangle,
   Camera,
   CheckCircle2,
   FileText,
@@ -11,13 +12,9 @@ import {
   Trash2,
   Upload,
   X,
-  AlertTriangle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import {
-  COMPLIANCE_META,
-  SERVICE_CATEGORY_META,
-} from "@/lib/format";
+import { COMPLIANCE_META, SERVICE_CATEGORY_META } from "@/lib/format";
 import type {
   CarRow,
   ComplianceType,
@@ -32,7 +29,6 @@ interface ScannerModalProps {
   initialCarId: number;
   initialMode?: "scan" | "manual_compliance" | "manual_service";
   presetComplianceType?: ComplianceType;
-  userId: string;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -46,7 +42,14 @@ function emptyDraft(
   const compType = presetCompliance ?? "rca";
   return {
     record_kind: kind,
-    doc_category: kind === "service" ? "service_invoice" : compType === "extinguisher" || compType === "medical_kit" ? "road_kit" : compType === "tax" ? "other" : compType,
+    doc_category:
+      kind === "service"
+        ? "service_invoice"
+        : compType === "extinguisher" || compType === "medical_kit"
+        ? "road_kit"
+        : compType === "tax"
+        ? "other"
+        : compType,
     matched_car_id: carId,
     match_reason: "Manual entry",
     detected_vin: "",
@@ -72,7 +75,62 @@ function emptyDraft(
     next_due_km: null,
     next_due_date: null,
     notes: "",
+    extracted_text: "",
     confidence: 1,
+  };
+}
+
+/**
+ * Downscale large camera photos in memory to <= 1600px JPEG (~250-450 KB)
+ * so Gemini scans fast and zero raw document files ever need to be stored.
+ */
+async function fileToNormalizedPayload(
+  file: File
+): Promise<{ base64Data: string; mimeType: string; previewUrl: string | null }> {
+  if (file.type === "application/pdf") {
+    if (file.size > 4 * 1024 * 1024) {
+      throw new Error(
+        "PDF exceeds 4 MB. Take a screenshot/photo of the page or upload a smaller PDF."
+      );
+    }
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return {
+      base64Data: btoa(binary),
+      mimeType: "application/pdf",
+      previewUrl: null,
+    };
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("Could not decode selected image"));
+    el.src = objectUrl;
+  });
+
+  const maxSide = 1600;
+  const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas context unavailable");
+  ctx.drawImage(img, 0, 0, w, h);
+
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.84);
+  return {
+    base64Data: dataUrl.split(",")[1],
+    mimeType: "image/jpeg",
+    previewUrl: objectUrl,
   };
 }
 
@@ -81,7 +139,6 @@ export function ScannerModal({
   initialCarId,
   initialMode = "scan",
   presetComplianceType,
-  userId,
   onClose,
   onSaved,
 }: ScannerModalProps) {
@@ -95,11 +152,8 @@ export function ScannerModal({
       presetComplianceType
     )
   );
-  const [uploadedFileMeta, setUploadedFileMeta] = useState<{
-    storagePath: string;
+  const [localPreview, setLocalPreview] = useState<{
     fileName: string;
-    mimeType: string;
-    sizeBytes: number;
     previewUrl: string | null;
   } | null>(null);
   const [syncCarIdentity, setSyncCarIdentity] = useState(true);
@@ -110,37 +164,18 @@ export function ScannerModal({
     setErrorMsg(null);
     setStep("extracting");
 
-    const supabase = createClient();
-    const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, "_");
-    const storagePath = `${userId}/${Date.now()}-${safeName}`;
-    const previewUrl = file.type.startsWith("image/")
-      ? URL.createObjectURL(file)
-      : null;
-
     try {
-      const { error: uploadErr } = await supabase.storage
-        .from("car-vault")
-        .upload(storagePath, file, {
-          contentType: file.type || "application/octet-stream",
-          upsert: true,
-        });
+      const { base64Data, mimeType, previewUrl } =
+        await fileToNormalizedPayload(file);
 
-      if (uploadErr) throw uploadErr;
-
-      setUploadedFileMeta({
-        storagePath,
-        fileName: file.name,
-        mimeType: file.type || "application/octet-stream",
-        sizeBytes: file.size,
-        previewUrl,
-      });
+      setLocalPreview({ fileName: file.name, previewUrl });
 
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          storagePath,
-          mimeType: file.type || "image/jpeg",
+          base64Data,
+          mimeType,
           selectedCarId: initialCarId,
         }),
       });
@@ -153,7 +188,7 @@ export function ScannerModal({
       if (!res.ok || !payload.draft) {
         setErrorMsg(
           payload.error ||
-            "AI extraction unavailable — you can still review and save the uploaded file manually."
+            "AI extraction unavailable — you can still fill and save the details manually."
         );
         setDraft(emptyDraft(initialCarId, "service", presetComplianceType));
         setStep("review");
@@ -167,7 +202,7 @@ export function ScannerModal({
       setStep("review");
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Upload failed — please try again."
+        err instanceof Error ? err.message : "Scan failed — please try again."
       );
       setStep("upload");
     }
@@ -187,7 +222,14 @@ export function ScannerModal({
       ...prev,
       line_items: [
         ...prev.line_items,
-        { name: "", part_code: "", qty: 1, unit_price: 0, total: 0, category: "part" },
+        {
+          name: "",
+          part_code: "",
+          qty: 1,
+          unit_price: 0,
+          total: 0,
+          category: "part",
+        },
       ],
     }));
   }
@@ -216,30 +258,8 @@ export function ScannerModal({
     const supabase = createClient();
 
     try {
-      let documentId: number | null = null;
-
-      if (uploadedFileMeta) {
-        const { data: docRow, error: docErr } = await supabase
-          .from("documents")
-          .insert({
-            car_id: draft.matched_car_id,
-            uploaded_by: userId,
-            storage_path: uploadedFileMeta.storagePath,
-            file_name: uploadedFileMeta.fileName,
-            mime_type: uploadedFileMeta.mimeType,
-            file_size_bytes: uploadedFileMeta.sizeBytes,
-            doc_category: draft.doc_category || "other",
-            ai_extracted: JSON.parse(JSON.stringify(draft)),
-          })
-          .select("id")
-          .single();
-
-        if (docErr) throw docErr;
-        documentId = docRow.id;
-      }
-
+      // Zero binary document storage: save only structured fields + extracted_text!
       if (draft.record_kind === "compliance") {
-        // Archive older active entries of the same compliance_type on this car
         await supabase
           .from("compliance_items")
           .update({ is_active: false })
@@ -249,7 +269,7 @@ export function ScannerModal({
 
         const { error: compErr } = await supabase.from("compliance_items").insert({
           car_id: draft.matched_car_id,
-          document_id: documentId,
+          document_id: null,
           item_type: draft.compliance_type,
           title:
             draft.title.trim() ||
@@ -263,12 +283,13 @@ export function ScannerModal({
           odometer_km: draft.odometer_km || null,
           is_active: true,
           notes: draft.notes.trim(),
+          extracted_text: draft.extracted_text.trim(),
         });
         if (compErr) throw compErr;
       } else {
         const { error: srvErr } = await supabase.from("service_records").insert({
           car_id: draft.matched_car_id,
-          document_id: documentId,
+          document_id: null,
           service_date:
             draft.service_date || new Date().toISOString().slice(0, 10),
           service_type: draft.service_type,
@@ -282,11 +303,11 @@ export function ScannerModal({
           next_due_km: draft.next_due_km || null,
           next_due_date: draft.next_due_date || null,
           notes: draft.notes.trim(),
+          extracted_text: draft.extracted_text.trim(),
         });
         if (srvErr) throw srvErr;
       }
 
-      // Optionally enrich the car's VIN, plate, make/model, and latest odometer km
       const targetCar = cars.find((c) => c.id === draft.matched_car_id);
       if (targetCar) {
         const carPatch: Database["public"]["Tables"]["cars"]["Update"] = {};
@@ -317,11 +338,12 @@ export function ScannerModal({
           }
         }
         if (Object.keys(carPatch).length > 0) {
-          await supabase
-            .from("cars")
-            .update(carPatch)
-            .eq("id", targetCar.id);
+          await supabase.from("cars").update(carPatch).eq("id", targetCar.id);
         }
+      }
+
+      if (localPreview?.previewUrl) {
+        URL.revokeObjectURL(localPreview.previewUrl);
       }
 
       onSaved();
@@ -346,13 +368,14 @@ export function ScannerModal({
             <div>
               <h2 className="text-sm font-semibold text-zinc-100">
                 {step === "upload"
-                  ? "AI Document & Receipt Scanner"
+                  ? "AI Receipt & Document Scanner (Text-Only Vault)"
                   : step === "extracting"
-                  ? "Analyzing with Gemini…"
-                  : "Review & Save to Car History"}
+                  ? "Extracting Text & Fields with Gemini…"
+                  : "Review Extracted Data & Save Text"}
               </h2>
               <p className="text-[11px] text-zinc-400">
-                Service invoices · RCA · CASCO · ITP · Rovinietă
+                Extracts all text, dates, VIN &amp; costs — discards heavy file
+                after scan
               </p>
             </div>
           </div>
@@ -389,16 +412,16 @@ export function ScannerModal({
                   <Camera className="h-6 w-6 text-sky-400" />
                 </div>
                 <p className="text-sm font-medium text-zinc-100">
-                  Snap photo or upload PDF / receipt image
+                  Snap photo or choose PDF / receipt image
                 </p>
                 <p className="text-xs text-zinc-400 mt-1 max-w-md mx-auto">
                   Drop a service invoice (factură/deviz), RCA policy, ITP
-                  certificate, or Rovinietă. Gemini detects the car by VIN or
-                  plate automatically.
+                  certificate, or Rovinietă. Gemini extracts all fields &amp;
+                  text in memory without eating cloud storage.
                 </p>
                 <span className="inline-flex items-center gap-1.5 mt-4 px-3.5 py-1.5 rounded-xl bg-zinc-100 text-zinc-950 text-xs font-medium">
                   <Upload className="h-3.5 w-3.5" />
-                  Choose Photo or PDF
+                  Scan Photo or PDF
                 </span>
               </label>
 
@@ -434,23 +457,24 @@ export function ScannerModal({
             <div className="py-14 text-center space-y-3">
               <Loader2 className="h-8 w-8 text-sky-400 animate-spin mx-auto" />
               <p className="text-sm font-medium text-zinc-100">
-                Reading VIN, license plate, dates &amp; costs with Gemini…
+                Reading VIN, license plate, dates, costs &amp; full text with
+                Gemini…
               </p>
               <p className="text-xs text-zinc-400">
-                Uploading encrypted original to private household vault
+                Processed in memory — zero file storage consumed
               </p>
             </div>
           )}
 
           {step === "review" && (
             <form onSubmit={handleSave} className="space-y-4">
-              {uploadedFileMeta && (
+              {localPreview && (
                 <div className="flex items-center gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800">
-                  {uploadedFileMeta.previewUrl ? (
+                  {localPreview.previewUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={uploadedFileMeta.previewUrl}
-                      alt="Document preview"
+                      src={localPreview.previewUrl}
+                      alt="Temporary scan preview"
                       className="h-16 w-16 rounded-lg object-cover border border-zinc-800 shrink-0"
                     />
                   ) : (
@@ -461,7 +485,10 @@ export function ScannerModal({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-300">
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{uploadedFileMeta.fileName}</span>
+                      <span className="truncate">
+                        Extracted from {localPreview.fileName} (image won&apos;t
+                        be stored)
+                      </span>
                     </div>
                     <p className="text-[11px] text-zinc-400 mt-0.5">
                       {draft.match_reason}
@@ -469,7 +496,8 @@ export function ScannerModal({
                     {(draft.detected_vin || draft.detected_plate) && (
                       <p className="text-[11px] font-mono text-sky-300 mt-0.5">
                         {[
-                          draft.detected_plate && `Plate: ${draft.detected_plate}`,
+                          draft.detected_plate &&
+                            `Plate: ${draft.detected_plate}`,
                           draft.detected_vin && `VIN: ${draft.detected_vin}`,
                         ]
                           .filter(Boolean)
@@ -480,7 +508,6 @@ export function ScannerModal({
                 </div>
               )}
 
-              {/* Record Kind & Target Car */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-zinc-300 mb-1">
@@ -881,7 +908,6 @@ export function ScannerModal({
                     </div>
                   </div>
 
-                  {/* Extracted Line Items */}
                   <div className="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium text-zinc-300">
@@ -936,7 +962,22 @@ export function ScannerModal({
 
               <div>
                 <label className="block text-xs font-medium text-zinc-300 mb-1">
-                  Notes
+                  Extracted Document Text (Stored as Text — Zero File Storage)
+                </label>
+                <textarea
+                  rows={3}
+                  value={draft.extracted_text}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, extracted_text: e.target.value }))
+                  }
+                  placeholder="Full OCR text summary from the policy, receipt, or ITP certificate…"
+                  className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs font-mono text-zinc-300"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                  Personal Notes
                 </label>
                 <textarea
                   rows={2}
@@ -944,7 +985,7 @@ export function ScannerModal({
                   onChange={(e) =>
                     setDraft((d) => ({ ...d, notes: e.target.value }))
                   }
-                  placeholder="Optional technician remarks, oil spec, tire wear…"
+                  placeholder="Optional remarks, oil viscosity, tire wear…"
                   className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs"
                 />
               </div>
@@ -976,7 +1017,7 @@ export function ScannerModal({
                   disabled={saving}
                   className="px-5 py-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold disabled:opacity-50 cursor-pointer"
                 >
-                  {saving ? "Saving…" : "Confirm & Save Record"}
+                  {saving ? "Saving…" : "Confirm & Save Text Record"}
                 </button>
               </div>
             </form>

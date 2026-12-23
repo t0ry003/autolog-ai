@@ -73,7 +73,11 @@ export async function runExpirationNotifications(opts: {
   for (const item of compliance ?? []) {
     const d = daysUntil(item.expires_at);
     if (d === null) continue;
-    const milestone = forceTestDigest ? (d <= 30 ? Math.max(0, d) : null) : matchMilestone(d);
+    const milestone = forceTestDigest
+      ? d <= 30
+        ? Math.max(0, d)
+        : null
+      : matchMilestone(d);
     if (milestone === null) continue;
     const car = carMap.get(item.car_id);
     if (!car) continue;
@@ -95,7 +99,11 @@ export async function runExpirationNotifications(opts: {
     if (!srv.next_due_date) continue;
     const d = daysUntil(srv.next_due_date);
     if (d === null) continue;
-    const milestone = forceTestDigest ? (d <= 30 ? Math.max(0, d) : null) : matchMilestone(d);
+    const milestone = forceTestDigest
+      ? d <= 30
+        ? Math.max(0, d)
+        : null
+      : matchMilestone(d);
     if (milestone === null) continue;
     const car = carMap.get(srv.car_id);
     if (!car) continue;
@@ -115,7 +123,8 @@ export async function runExpirationNotifications(opts: {
 
   const resendKey = process.env.RESEND_API_KEY?.trim();
   const fromEmail =
-    process.env.RESEND_FROM_EMAIL?.trim() || "AutoLog AI <onboarding@resend.dev>";
+    process.env.RESEND_FROM_EMAIL?.trim() ||
+    "Miracol AutoLog AI <onboarding@resend.dev>";
 
   if (!resendKey) {
     return {
@@ -155,19 +164,23 @@ export async function runExpirationNotifications(opts: {
                 <td style="padding:10px 12px;border-bottom:1px solid #27272a;"><strong>${c.carNickname}</strong> <span style="color:#a1a1aa;">(${c.licensePlate})</span></td>
                 <td style="padding:10px 12px;border-bottom:1px solid #27272a;">${c.label}</td>
                 <td style="padding:10px 12px;border-bottom:1px solid #27272a;">${formatDateRo(c.dueDate)}</td>
-                <td style="padding:10px 12px;border-bottom:1px solid #27272a;font-weight:600;color:${c.daysLeft <= 7 ? "#f87171" : "#fbbf24"};">${badge}</td>
+                <td style="padding:10px 12px;border-bottom:1px solid #27272a;font-weight:600;color:${
+                  c.daysLeft <= 7 ? "#f87171" : "#fbbf24"
+                };">${badge}</td>
               </tr>`;
             })
             .join("")
         : `<tr><td colspan="4" style="padding:14px;color:#a1a1aa;">All 3 family cars are completely up-to-date — no expirations within the next 30 days!</td></tr>`;
 
     const subject = forceTestDigest
-      ? `[AutoLog AI] Family Garage Status Digest (${unsent.length} upcoming within 30d)`
-      : `[AutoLog AI] ${unsent.length} Car Expiration Reminder${unsent.length > 1 ? "s" : ""} (${unsent[0].carNickname})`;
+      ? `[Miracol AutoLog AI] Family Garage Status Digest (${unsent.length} upcoming within 30d)`
+      : `[Miracol AutoLog AI] ${unsent.length} Car Expiration Reminder${
+          unsent.length > 1 ? "s" : ""
+        } (${unsent[0].carNickname})`;
 
     const html = `
       <div style="font-family:Inter,-apple-system,sans-serif;background:#09090b;color:#fafafa;padding:28px;border-radius:16px;max-width:640px;margin:0 auto;">
-        <h2 style="margin:0 0 6px;font-size:20px;">AutoLog AI · Family Garage</h2>
+        <h2 style="margin:0 0 6px;font-size:20px;">Miracol AutoLog AI · Family Garage</h2>
         <p style="margin:0 0 20px;color:#a1a1aa;font-size:14px;">Hi ${recipient.name}, here are your upcoming ITP, RCA, Rovinietă &amp; scheduled service deadlines:</p>
         <table style="width:100%;border-collapse:collapse;font-size:13px;background:#111114;border:1px solid #27272a;border-radius:10px;overflow:hidden;">
           <thead>

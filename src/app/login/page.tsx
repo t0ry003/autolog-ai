@@ -89,9 +89,11 @@ export default function LoginPage() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-lg font-semibold tracking-tight">AutoLog AI</span>
+              <span className="text-lg font-semibold tracking-tight">
+                Miracol AutoLog AI
+              </span>
               <span className="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/25">
-                Family Vault
+                Family Garage
               </span>
             </div>
             <p className="text-xs text-zinc-400">
@@ -108,7 +110,7 @@ export default function LoginPage() {
                 setMode("signin");
                 setMessage(null);
               }}
-              className={`py-2 rounded-lg transition ${
+              className={`py-2 rounded-lg transition cursor-pointer ${
                 mode === "signin"
                   ? "bg-zinc-800 text-white shadow"
                   : "text-zinc-400 hover:text-zinc-200"
@@ -122,7 +124,7 @@ export default function LoginPage() {
                 setMode("signup");
                 setMessage(null);
               }}
-              className={`py-2 rounded-lg transition ${
+              className={`py-2 rounded-lg transition cursor-pointer ${
                 mode === "signup"
                   ? "bg-zinc-800 text-white shadow"
                   : "text-zinc-400 hover:text-zinc-200"
@@ -136,7 +138,7 @@ export default function LoginPage() {
                 setMode("magic");
                 setMessage(null);
               }}
-              className={`py-2 rounded-lg transition ${
+              className={`py-2 rounded-lg transition cursor-pointer ${
                 mode === "magic"
                   ? "bg-zinc-800 text-white shadow"
                   : "text-zinc-400 hover:text-zinc-200"
@@ -212,7 +214,7 @@ export default function LoginPage() {
                   ? "Send Magic Sign-In Link"
                   : mode === "signup"
                   ? "Create Family Account"
-                  : "Open Family Garage"}
+                  : "Open Miracol Garage"}
               </span>
               <ArrowRight className="h-4 w-4" />
             </button>
@@ -223,14 +225,15 @@ export default function LoginPage() {
               <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
               <span>
                 Protected by household Row-Level Security — only invited family
-                emails (Me, Dad, Mom) can access your cars or documents.
+                emails (Me, Dad, Mom) can access your cars or history.
               </span>
             </div>
             <div className="flex items-start gap-2.5">
               <Sparkles className="h-4 w-4 text-sky-400 shrink-0 mt-0.5" />
               <span>
-                Upload any Romanian service invoice, RCA policy, or ITP sheet —
-                Gemini matches the car by VIN/plate and updates expirations.
+                Zero-storage document scanning: Gemini extracts all text, dates,
+                VIN &amp; costs straight into the database without keeping heavy
+                PDFs.
               </span>
             </div>
           </div>

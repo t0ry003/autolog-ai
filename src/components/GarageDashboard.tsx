@@ -11,8 +11,8 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
-  ExternalLink,
   FileCheck2,
+  FileText,
   Fuel,
   Gauge,
   LogOut,
@@ -44,7 +44,6 @@ import type {
   CarRow,
   ComplianceItemRow,
   ComplianceType,
-  DocumentRow,
   FamilyMemberRow,
   ServiceCategory,
   ServiceLineItem,
@@ -52,25 +51,23 @@ import type {
 } from "@/types/database";
 
 interface GarageDashboardProps {
-  userId: string;
   userEmail: string;
   currentMember: FamilyMemberRow;
   familyMembers: FamilyMemberRow[];
   cars: CarRow[];
+  carAvatarUrls: Record<number, string>;
   complianceItems: ComplianceItemRow[];
   serviceRecords: ServiceRecordRow[];
-  documents: DocumentRow[];
 }
 
 export function GarageDashboard({
-  userId,
   userEmail,
   currentMember,
   familyMembers,
   cars,
+  carAvatarUrls,
   complianceItems,
   serviceRecords,
-  documents,
 }: GarageDashboardProps) {
   const router = useRouter();
   const initialDefaultCarId =
@@ -95,7 +92,7 @@ export function GarageDashboard({
     "all" | "service" | "compliance"
   >("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [expandedServiceIds, setExpandedServiceIds] = useState<number[]>([]);
+  const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const [copiedVin, setCopiedVin] = useState(false);
   const [editingKm, setEditingKm] = useState(false);
   const [kmInput, setKmInput] = useState("");
@@ -105,10 +102,11 @@ export function GarageDashboard({
     return cars.find((c) => c.id === selectedView) ?? cars[0];
   }, [cars, selectedView]);
 
-  const docMap = useMemo(
-    () => new Map(documents.map((d) => [d.id, d])),
-    [documents]
-  );
+  function toggleExpanded(key: string) {
+    setExpandedKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  }
 
   function carHealthBadge(carId: number): "expired" | "soon" | "ok" {
     const active = complianceItems.filter(
@@ -123,23 +121,6 @@ export function GarageDashboard({
       if (d !== null && d <= 30) worst = "soon";
     }
     return worst;
-  }
-
-  async function openDocumentAttachment(docId: number | null) {
-    if (!docId) return;
-    const doc = docMap.get(docId);
-    if (!doc) return;
-    const res = await fetch("/api/documents/signed-url", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ storagePath: doc.storage_path }),
-    });
-    const data = (await res.json()) as { signedUrl?: string; error?: string };
-    if (data.signedUrl) {
-      window.open(data.signedUrl, "_blank", "noopener,noreferrer");
-    } else {
-      alert(data.error || "Could not open attachment");
-    }
   }
 
   async function saveQuickKm() {
@@ -187,7 +168,6 @@ export function GarageDashboard({
     return map;
   }, [complianceItems, activeCar]);
 
-  // Cost & Next Service Analytics
   const stats = useMemo(() => {
     let serviceRon = 0;
     let complianceRon = 0;
@@ -205,7 +185,6 @@ export function GarageDashboard({
       else complianceRon += Number(c.cost_amount || 0);
     }
 
-    // Next due scheduled maintenance for activeCar
     let nextDueKm: number | null = null;
     let nextDueDate: string | null = null;
     if (activeCar) {
@@ -230,7 +209,6 @@ export function GarageDashboard({
     };
   }, [serviceRecords, complianceItems, scopedCarIds, activeCar]);
 
-  // Unified chronological timeline (Service records + Compliance renewals)
   const timeline = useMemo(() => {
     const carMap = new Map(cars.map((c) => [c.id, c]));
     const q = searchQuery.trim().toLowerCase();
@@ -257,7 +235,7 @@ export function GarageDashboard({
         const car = carMap.get(s.car_id);
         if (!car) continue;
         if (q) {
-          const hay = `${s.title} ${s.workshop_name} ${s.invoice_number} ${s.notes} ${JSON.stringify(
+          const hay = `${s.title} ${s.workshop_name} ${s.invoice_number} ${s.notes} ${s.extracted_text} ${JSON.stringify(
             s.line_items
           )}`.toLowerCase();
           if (!hay.includes(q)) continue;
@@ -277,7 +255,7 @@ export function GarageDashboard({
         const car = carMap.get(c.car_id);
         if (!car) continue;
         if (q) {
-          const hay = `${c.title} ${c.provider} ${c.policy_or_series} ${c.item_type} ${c.notes}`.toLowerCase();
+          const hay = `${c.title} ${c.provider} ${c.policy_or_series} ${c.item_type} ${c.notes} ${c.extracted_text}`.toLowerCase();
           if (!hay.includes(q)) continue;
         }
         list.push({
@@ -300,7 +278,6 @@ export function GarageDashboard({
     searchQuery,
   ]);
 
-  // Fleet-wide urgent alerts (<= 30 days)
   const urgentFleetAlerts = useMemo(() => {
     const carMap = new Map(cars.map((c) => [c.id, c]));
     const alerts: {
@@ -353,15 +330,13 @@ export function GarageDashboard({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-sm tracking-tight">
-                  AutoLog AI
+                  Miracol AutoLog AI
                 </span>
                 <span className="hidden sm:inline-flex text-[11px] font-mono px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300">
                   {currentMember.display_name} ({currentMember.role_label})
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400 truncate">
-                {userEmail}
-              </p>
+              <p className="text-[11px] text-zinc-400 truncate">{userEmail}</p>
             </div>
           </div>
 
@@ -399,7 +374,6 @@ export function GarageDashboard({
       </header>
 
       <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 space-y-6">
-        {/* Urgent Fleet Alerts Banner (if any car has an expiration <= 30 days) */}
         {urgentFleetAlerts.length > 0 && (
           <div className="rounded-2xl bg-amber-500/10 border border-amber-500/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -432,7 +406,7 @@ export function GarageDashboard({
           </div>
         )}
 
-        {/* 3-Car Switcher + All-Fleet Tab */}
+        {/* 3-Car Switcher with Car Avatars + All-Fleet Tab */}
         <section aria-label="Family cars switcher">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
             {cars.map((c) => {
@@ -442,67 +416,66 @@ export function GarageDashboard({
               const ownerMember = familyMembers.find(
                 (m) => m.default_car_id === c.id
               );
+              const avatarUrl = carAvatarUrls[c.id];
 
               return (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => setSelectedView(c.id)}
-                  className={`text-left rounded-2xl p-3.5 border transition cursor-pointer ${
+                  className={`text-left rounded-2xl p-3 border transition cursor-pointer ${
                     isSelected
                       ? "bg-zinc-900 border-sky-400/70 shadow-lg"
                       : "bg-zinc-900/50 border-zinc-800/90 hover:bg-zinc-900 hover:border-zinc-700"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: c.accent_color || "#38bdf8" }}
-                      />
-                      <span className="font-semibold text-sm truncate">
-                        {c.nickname}
+                  <div className="flex items-center gap-2.5 mb-2">
+                    <div className="h-10 w-14 rounded-xl bg-zinc-950 border border-zinc-800 overflow-hidden flex items-center justify-center shrink-0">
+                      {avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={avatarUrl}
+                          alt={c.nickname}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <Car
+                          className="h-4 w-4"
+                          style={{ color: c.accent_color || "#38bdf8" }}
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-semibold text-sm truncate">
+                          {c.nickname}
+                        </span>
+                        <span
+                          className={`h-2 w-2 rounded-full shrink-0 ${
+                            health === "expired"
+                              ? "bg-red-400"
+                              : health === "soon"
+                              ? "bg-amber-400"
+                              : "bg-emerald-400"
+                          }`}
+                        />
+                      </div>
+                      <span className="font-mono text-[11px] text-zinc-400">
+                        {c.license_plate || "NO PLATE"}
                       </span>
                     </div>
-                    <span
-                      className={`h-2 w-2 rounded-full shrink-0 ${
-                        health === "expired"
-                          ? "bg-red-400"
-                          : health === "soon"
-                          ? "bg-amber-400"
-                          : "bg-emerald-400"
-                      }`}
-                      title={
-                        health === "expired"
-                          ? "Expired document"
-                          : health === "soon"
-                          ? "Expiring soon or missing ITP/RCA"
-                          : "All documents valid"
-                      }
-                    />
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
-                    <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-zinc-200">
-                      {c.license_plate || "NO PLATE"}
-                    </span>
-                    <span className="font-mono text-[11px]">
+                  <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                    <span className="font-mono text-zinc-300">
                       {formatKm(c.current_km)}
                     </span>
-                  </div>
-
-                  <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-500">
-                    <span className="truncate">
-                      {c.make === "Configure Make"
-                        ? "Tap Edit to set Make/VIN"
-                        : `${c.make} ${c.model} ${c.year ?? ""}`.trim()}
-                    </span>
                     {isMyDefault ? (
-                      <span className="text-[10px] font-mono text-sky-400 shrink-0 ml-1">
+                      <span className="text-[10px] font-mono text-sky-400 shrink-0">
                         Your Car
                       </span>
                     ) : ownerMember ? (
-                      <span className="text-[10px] font-mono text-zinc-400 shrink-0 ml-1">
+                      <span className="text-[10px] font-mono text-zinc-400 shrink-0">
                         {ownerMember.display_name}
                       </span>
                     ) : null}
@@ -534,79 +507,111 @@ export function GarageDashboard({
           </div>
         </section>
 
-        {/* Active Car Hero & Compliance Cards (when a specific car is selected) */}
+        {/* Active Car Hero with Avatar Photo & Compliance Cards */}
         {selectedView !== "fleet" && activeCar && (
           <>
             <section className="rounded-2xl bg-zinc-900/80 border border-zinc-800/90 p-5">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="inline-flex items-center rounded-lg overflow-hidden border border-zinc-700 font-mono text-xs font-bold">
-                      <span className="bg-blue-700 text-white px-1.5 py-1 text-[10px]">
-                        RO
-                      </span>
-                      <span className="bg-zinc-950 text-zinc-100 px-2.5 py-1 tracking-wider">
-                        {activeCar.license_plate || "SET-PLATE"}
-                      </span>
+                <div className="flex items-center gap-4 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSettingsModal({ open: true, tab: "car" })
+                    }
+                    title="Upload or change car photo"
+                    className="group relative h-20 w-28 sm:h-22 sm:w-32 rounded-2xl bg-zinc-950 border border-zinc-800 overflow-hidden flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    {carAvatarUrls[activeCar.id] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={carAvatarUrls[activeCar.id]}
+                        alt={activeCar.nickname}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-1 text-zinc-500">
+                        <Car
+                          className="h-6 w-6"
+                          style={{ color: activeCar.accent_color || "#38bdf8" }}
+                        />
+                        <span className="text-[10px] font-mono">+ Photo</span>
+                      </div>
+                    )}
+                    <span className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-[11px] font-medium text-white gap-1">
+                      <Camera className="h-3.5 w-3.5" /> Photo
                     </span>
-                    <h1 className="text-xl font-bold tracking-tight">
-                      {activeCar.nickname}
-                      {activeCar.make && activeCar.make !== "Configure Make" && (
-                        <span className="text-zinc-400 font-normal">
-                          {" "}
-                          · {activeCar.make} {activeCar.model}{" "}
-                          {activeCar.year ?? ""}
+                  </button>
+
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="inline-flex items-center rounded-lg overflow-hidden border border-zinc-700 font-mono text-xs font-bold">
+                        <span className="bg-blue-700 text-white px-1.5 py-1 text-[10px]">
+                          RO
+                        </span>
+                        <span className="bg-zinc-950 text-zinc-100 px-2.5 py-1 tracking-wider">
+                          {activeCar.license_plate || "SET-PLATE"}
+                        </span>
+                      </span>
+                      <h1 className="text-xl font-bold tracking-tight truncate">
+                        {activeCar.nickname}
+                        {activeCar.make &&
+                          activeCar.make !== "Configure Make" && (
+                            <span className="text-zinc-400 font-normal">
+                              {" "}
+                              · {activeCar.make} {activeCar.model}{" "}
+                              {activeCar.year ?? ""}
+                            </span>
+                          )}
+                      </h1>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400">
+                      {activeCar.vin ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(activeCar.vin);
+                            setCopiedVin(true);
+                            setTimeout(() => setCopiedVin(false), 1800);
+                          }}
+                          className="inline-flex items-center gap-1.5 font-mono text-zinc-300 hover:text-sky-300 cursor-pointer"
+                          title="Copy VIN"
+                        >
+                          <span>VIN: {activeCar.vin}</span>
+                          {copiedVin ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 text-zinc-500" />
+                          )}
+                        </button>
+                      ) : (
+                        <span className="text-amber-300/90">
+                          VIN not set yet (scan RCA/ITP or click Edit Car)
                         </span>
                       )}
-                    </h1>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400">
-                    {activeCar.vin ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(activeCar.vin);
-                          setCopiedVin(true);
-                          setTimeout(() => setCopiedVin(false), 1800);
-                        }}
-                        className="inline-flex items-center gap-1.5 font-mono text-zinc-300 hover:text-sky-300 cursor-pointer"
-                        title="Copy VIN"
-                      >
-                        <span>VIN: {activeCar.vin}</span>
-                        {copiedVin ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5 text-zinc-500" />
-                        )}
-                      </button>
-                    ) : (
-                      <span className="text-amber-300/90">
-                        VIN not set yet (upload RCA/ITP or click Edit Car)
+                      <span>·</span>
+                      <span className="capitalize inline-flex items-center gap-1">
+                        <Fuel className="h-3.5 w-3.5 text-zinc-500" />
+                        {activeCar.fuel_type}
                       </span>
-                    )}
-
-                    <span>·</span>
-                    <span className="capitalize inline-flex items-center gap-1">
-                      <Fuel className="h-3.5 w-3.5 text-zinc-500" />
-                      {activeCar.fuel_type}
-                    </span>
-                    {activeCar.oil_spec && (
-                      <>
-                        <span>·</span>
-                        <span className="font-mono">
-                          Oil: {activeCar.oil_spec}
-                        </span>
-                      </>
-                    )}
-                    {activeCar.tire_size && (
-                      <>
-                        <span>·</span>
-                        <span className="font-mono">
-                          Tires: {activeCar.tire_size}
-                        </span>
-                      </>
-                    )}
+                      {activeCar.oil_spec && (
+                        <>
+                          <span>·</span>
+                          <span className="font-mono">
+                            Oil: {activeCar.oil_spec}
+                          </span>
+                        </>
+                      )}
+                      {activeCar.tire_size && (
+                        <>
+                          <span>·</span>
+                          <span className="font-mono">
+                            Tires: {activeCar.tire_size}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -650,7 +655,7 @@ export function GarageDashboard({
                     className="h-9 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Settings className="h-3.5 w-3.5 text-zinc-400" />
-                    <span>Edit Car</span>
+                    <span>Edit Car &amp; Photo</span>
                   </button>
                 </div>
               </div>
@@ -721,33 +726,21 @@ export function GarageDashboard({
                           </div>
                         ) : (
                           <p className="text-xs text-zinc-500">
-                            {meta.description}. Upload photo/PDF to track expiry.
+                            {meta.description}. Scan photo/PDF to extract &amp;
+                            track expiry.
                           </p>
                         )}
                       </div>
 
                       <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-zinc-800/80 text-xs">
-                        {activeItem?.document_id ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openDocumentAttachment(activeItem.document_id)
-                            }
-                            className="text-sky-400 hover:text-sky-300 inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <ExternalLink className="h-3 w-3" />
-                            <span>Document</span>
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-zinc-500">
-                            {activeItem && activeItem.cost_amount > 0
-                              ? formatMoney(
-                                  activeItem.cost_amount,
-                                  activeItem.currency
-                                )
-                              : "No file"}
-                          </span>
-                        )}
+                        <span className="text-[11px] font-mono text-zinc-400">
+                          {activeItem && activeItem.cost_amount > 0
+                            ? formatMoney(
+                                activeItem.cost_amount,
+                                activeItem.currency
+                              )
+                            : "Text-only"}
+                        </span>
 
                         <button
                           type="button"
@@ -758,9 +751,9 @@ export function GarageDashboard({
                               presetCompliance: typeKey,
                             })
                           }
-                          className="text-zinc-300 hover:text-white font-medium cursor-pointer"
+                          className="text-sky-400 hover:text-sky-300 font-medium cursor-pointer"
                         >
-                          {activeItem ? "Renew →" : "+ Upload"}
+                          {activeItem ? "Renew →" : "+ Scan"}
                         </button>
                       </div>
                     </div>
@@ -768,7 +761,6 @@ export function GarageDashboard({
                 })}
               </div>
 
-              {/* Extra active items (Extinguisher, Medical Kit, Tax) */}
               {Array.from(activeComplianceByCar.values()).filter(
                 (i) =>
                   !CORE_COMPLIANCE_TYPES.includes(i.item_type as ComplianceType)
@@ -878,7 +870,7 @@ export function GarageDashboard({
               </div>
             ) : (
               <p className="text-xs text-zinc-500 mt-1">
-                Upload a scheduled oil/filter invoice to auto-calculate next due
+                Scan a scheduled oil/filter invoice to auto-calculate next due
                 km &amp; date.
               </p>
             )}
@@ -895,8 +887,8 @@ export function GarageDashboard({
                   : `${activeCar?.nickname} — Service & Document History`}
               </h2>
               <p className="text-xs text-zinc-400">
-                Full chronological log of invoices, replaced parts, mileage &amp;
-                renewed policies
+                Full chronological text log of invoices, replaced parts, mileage
+                &amp; renewed policies
               </p>
             </div>
 
@@ -922,7 +914,6 @@ export function GarageDashboard({
             </div>
           </div>
 
-          {/* Filters & Search */}
           <div className="flex flex-col sm:flex-row gap-2.5 justify-between">
             <div className="inline-flex p-1 rounded-xl bg-zinc-950 border border-zinc-800 text-xs self-start">
               {(
@@ -959,7 +950,6 @@ export function GarageDashboard({
             </div>
           </div>
 
-          {/* Timeline List */}
           {timeline.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-zinc-800 py-12 px-4 text-center space-y-2">
               <FileCheck2 className="h-8 w-8 text-zinc-600 mx-auto" />
@@ -967,9 +957,9 @@ export function GarageDashboard({
                 No history entries match yet
               </p>
               <p className="text-xs text-zinc-500 max-w-md mx-auto">
-                Click &ldquo;Scan Receipt / RCA / ITP&rdquo; at the top to upload
-                a service invoice photo or insurance PDF and let Gemini populate
-                your car&apos;s timeline automatically.
+                Click &ldquo;Scan Receipt / RCA / ITP&rdquo; at the top to snap
+                a service invoice photo or insurance PDF — Gemini extracts all
+                text &amp; dates straight into your car&apos;s timeline.
               </p>
             </div>
           ) : (
@@ -983,11 +973,14 @@ export function GarageDashboard({
                   const items = Array.isArray(s.line_items)
                     ? (s.line_items as unknown as ServiceLineItem[])
                     : [];
-                  const expanded = expandedServiceIds.includes(s.id);
+                  const entryKey = `srv-${s.id}`;
+                  const expanded = expandedKeys.includes(entryKey);
+                  const hasDetails =
+                    items.length > 0 || Boolean(s.extracted_text);
 
                   return (
                     <div
-                      key={`srv-${s.id}`}
+                      key={entryKey}
                       className="rounded-xl bg-zinc-950/90 border border-zinc-800/90 p-4 space-y-3"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1042,32 +1035,18 @@ export function GarageDashboard({
                             {formatMoney(s.total_cost, s.currency)}
                           </span>
 
-                          {s.document_id && (
+                          {hasDetails && (
                             <button
                               type="button"
-                              onClick={() =>
-                                openDocumentAttachment(s.document_id)
-                              }
-                              className="h-8 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-sky-400 inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                              <span>Invoice</span>
-                            </button>
-                          )}
-
-                          {items.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedServiceIds((prev) =>
-                                  prev.includes(s.id)
-                                    ? prev.filter((i) => i !== s.id)
-                                    : [...prev, s.id]
-                                )
-                              }
+                              onClick={() => toggleExpanded(entryKey)}
                               className="h-8 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
                             >
-                              <span>{items.length} items</span>
+                              <FileText className="h-3.5 w-3.5 text-sky-400" />
+                              <span>
+                                {items.length > 0
+                                  ? `${items.length} items`
+                                  : "Text"}
+                              </span>
                               {expanded ? (
                                 <ChevronUp className="h-3.5 w-3.5" />
                               ) : (
@@ -1093,134 +1072,162 @@ export function GarageDashboard({
                         </p>
                       )}
 
-                      {expanded && items.length > 0 && (
-                        <div className="rounded-xl bg-zinc-900/80 border border-zinc-800 overflow-hidden">
-                          <table className="w-full text-xs">
-                            <thead>
-                              <tr className="border-b border-zinc-800 text-zinc-400 text-left">
-                                <th className="py-2 px-3">Part / Operation</th>
-                                <th className="py-2 px-3">Category</th>
-                                <th className="py-2 px-3 text-right">Amount</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {items.map((it, idx) => (
-                                <tr
-                                  key={idx}
-                                  className="border-b border-zinc-800/60 last:border-none"
-                                >
-                                  <td className="py-2 px-3 text-zinc-200">
-                                    {it.name}
-                                    {it.part_code ? (
-                                      <span className="ml-2 font-mono text-[11px] text-zinc-500">
-                                        [{it.part_code}]
-                                      </span>
-                                    ) : null}
-                                  </td>
-                                  <td className="py-2 px-3 capitalize text-zinc-400">
-                                    {it.category || "part"}
-                                  </td>
-                                  <td className="py-2 px-3 text-right font-mono text-zinc-200">
-                                    {formatMoney(it.total ?? 0, s.currency)}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                      {expanded && (
+                        <div className="space-y-2.5">
+                          {items.length > 0 && (
+                            <div className="rounded-xl bg-zinc-900/80 border border-zinc-800 overflow-hidden">
+                              <table className="w-full text-xs">
+                                <thead>
+                                  <tr className="border-b border-zinc-800 text-zinc-400 text-left">
+                                    <th className="py-2 px-3">
+                                      Part / Operation
+                                    </th>
+                                    <th className="py-2 px-3">Category</th>
+                                    <th className="py-2 px-3 text-right">
+                                      Amount
+                                    </th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {items.map((it, idx) => (
+                                    <tr
+                                      key={idx}
+                                      className="border-b border-zinc-800/60 last:border-none"
+                                    >
+                                      <td className="py-2 px-3 text-zinc-200">
+                                        {it.name}
+                                        {it.part_code ? (
+                                          <span className="ml-2 font-mono text-[11px] text-zinc-500">
+                                            [{it.part_code}]
+                                          </span>
+                                        ) : null}
+                                      </td>
+                                      <td className="py-2 px-3 capitalize text-zinc-400">
+                                        {it.category || "part"}
+                                      </td>
+                                      <td className="py-2 px-3 text-right font-mono text-zinc-200">
+                                        {formatMoney(it.total ?? 0, s.currency)}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+
+                          {s.extracted_text && (
+                            <pre className="whitespace-pre-wrap text-[11px] font-mono text-zinc-300 bg-zinc-900/80 border border-zinc-800 rounded-xl p-3">
+                              {s.extracted_text}
+                            </pre>
+                          )}
                         </div>
                       )}
                     </div>
                   );
                 }
 
-                // Compliance Timeline Entry
                 const c = entry.record;
                 const meta =
                   COMPLIANCE_META[c.item_type as ComplianceType] ??
                   COMPLIANCE_META.other;
                 const d = daysUntil(c.expires_at);
                 const tone = expiryTone(d);
+                const entryKey = `comp-${c.id}`;
+                const expanded = expandedKeys.includes(entryKey);
 
                 return (
                   <div
-                    key={`comp-${c.id}`}
-                    className="rounded-xl bg-zinc-950/90 border border-zinc-800/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    key={entryKey}
+                    className="rounded-xl bg-zinc-950/90 border border-zinc-800/90 p-4 space-y-2.5"
                   >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {selectedView === "fleet" && (
-                          <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-200">
-                            {entry.car.nickname}
-                          </span>
-                        )}
-                        <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200">
-                          {meta.shortLabel}
-                        </span>
-                        <span className="text-sm font-semibold text-zinc-100">
-                          {c.title}
-                        </span>
-                        {c.is_active ? (
-                          <span
-                            className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${tone.pillClass}`}
-                          >
-                            Active · {tone.label}
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-900 text-zinc-500 border border-zinc-800">
-                            Archived
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                        <span>
-                          Expires:{" "}
-                          <strong className="font-mono text-zinc-300">
-                            {formatDateRo(c.expires_at)}
-                          </strong>
-                        </span>
-                        {c.provider && (
-                          <>
-                            <span>·</span>
-                            <span>{c.provider}</span>
-                          </>
-                        )}
-                        {c.policy_or_series && (
-                          <>
-                            <span>·</span>
-                            <span className="font-mono text-[11px]">
-                              #{c.policy_or_series}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {selectedView === "fleet" && (
+                            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-200">
+                              {entry.car.nickname}
                             </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
+                          )}
+                          <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200">
+                            {meta.shortLabel}
+                          </span>
+                          <span className="text-sm font-semibold text-zinc-100">
+                            {c.title}
+                          </span>
+                          {c.is_active ? (
+                            <span
+                              className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${tone.pillClass}`}
+                            >
+                              Active · {tone.label}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-900 text-zinc-500 border border-zinc-800">
+                              Archived
+                            </span>
+                          )}
+                        </div>
 
-                    <div className="flex items-center gap-2 self-end sm:self-center">
-                      {c.cost_amount > 0 && (
-                        <span className="text-sm font-bold font-mono text-zinc-100">
-                          {formatMoney(c.cost_amount, c.currency)}
-                        </span>
-                      )}
-                      {c.document_id && (
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                          <span>
+                            Expires:{" "}
+                            <strong className="font-mono text-zinc-300">
+                              {formatDateRo(c.expires_at)}
+                            </strong>
+                          </span>
+                          {c.provider && (
+                            <>
+                              <span>·</span>
+                              <span>{c.provider}</span>
+                            </>
+                          )}
+                          {c.policy_or_series && (
+                            <>
+                              <span>·</span>
+                              <span className="font-mono text-[11px]">
+                                #{c.policy_or_series}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 self-end sm:self-center">
+                        {c.cost_amount > 0 && (
+                          <span className="text-sm font-bold font-mono text-zinc-100">
+                            {formatMoney(c.cost_amount, c.currency)}
+                          </span>
+                        )}
+                        {c.extracted_text && (
+                          <button
+                            type="button"
+                            onClick={() => toggleExpanded(entryKey)}
+                            className="h-8 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-sky-400 inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <FileText className="h-3.5 w-3.5" />
+                            <span>Extracted Text</span>
+                            {expanded ? (
+                              <ChevronUp className="h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => openDocumentAttachment(c.document_id)}
-                          className="h-8 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-sky-400 inline-flex items-center gap-1 cursor-pointer"
+                          onClick={() => deleteRecord("compliance", c.id)}
+                          className="h-8 w-8 rounded-lg hover:bg-zinc-900 flex items-center justify-center text-zinc-500 hover:text-red-400 cursor-pointer"
+                          title="Delete record"
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          <span>Policy / PDF</span>
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => deleteRecord("compliance", c.id)}
-                        className="h-8 w-8 rounded-lg hover:bg-zinc-900 flex items-center justify-center text-zinc-500 hover:text-red-400 cursor-pointer"
-                        title="Delete record"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      </div>
                     </div>
+
+                    {expanded && c.extracted_text && (
+                      <pre className="whitespace-pre-wrap text-[11px] font-mono text-zinc-300 bg-zinc-900/80 border border-zinc-800 rounded-xl p-3">
+                        {c.extracted_text}
+                      </pre>
+                    )}
                   </div>
                 );
               })}
@@ -1229,7 +1236,6 @@ export function GarageDashboard({
         </section>
       </main>
 
-      {/* Mobile Floating Quick-Scan Button */}
       <button
         type="button"
         onClick={() => setScannerState({ open: true, mode: "scan" })}
@@ -1245,7 +1251,6 @@ export function GarageDashboard({
           initialCarId={activeCar.id}
           initialMode={scannerState.mode}
           presetComplianceType={scannerState.presetCompliance}
-          userId={userId}
           onClose={() => setScannerState({ open: false, mode: "scan" })}
           onSaved={() => router.refresh()}
         />
@@ -1255,6 +1260,7 @@ export function GarageDashboard({
         <CarSettingsModal
           initialTab={settingsModal.tab}
           car={activeCar}
+          carAvatarUrl={carAvatarUrls[activeCar.id] ?? null}
           cars={cars}
           familyMembers={familyMembers}
           onClose={() => setSettingsModal({ open: false, tab: "car" })}
@@ -1273,7 +1279,7 @@ export function UnauthorizedHouseholdScreen({ email }: { email: string }) {
           <ShieldAlert className="h-6 w-6 text-amber-400" />
         </div>
         <h1 className="text-base font-semibold">
-          Email Not Linked to Family Garage Yet
+          Email Not Linked to Miracol AutoLog AI Yet
         </h1>
         <p className="text-xs text-zinc-400 leading-relaxed">
           You signed in as <strong className="text-zinc-200">{email}</strong>,

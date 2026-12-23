@@ -1,28 +1,93 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, Car, Mail, Send, Users, X } from "lucide-react";
+import {
+  Bell,
+  Camera,
+  Car,
+  Loader2,
+  Mail,
+  Send,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { CarRow, FamilyMemberRow } from "@/types/database";
 
 interface CarSettingsModalProps {
   initialTab: "car" | "family";
   car: CarRow;
+  carAvatarUrl?: string | null;
   cars: CarRow[];
   familyMembers: FamilyMemberRow[];
   onClose: () => void;
   onSaved: () => void;
 }
 
+/**
+ * Center-crop & compress any selected car photo to a crisp 720x480 WebP (~45 KB)
+ * so all 3 car avatars combined use < 0.2 MB of cloud storage!
+ */
+async function compressCarAvatarToWebp(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Could not decode image"));
+      el.src = url;
+    });
+
+    const targetW = 720;
+    const targetH = 480;
+    const targetRatio = targetW / targetH;
+    const srcRatio = img.width / img.height;
+
+    let sx = 0,
+      sy = 0,
+      sw = img.width,
+      sh = img.height;
+    if (srcRatio > targetRatio) {
+      sw = img.height * targetRatio;
+      sx = (img.width - sw) * 0.5;
+    } else {
+      sh = img.width / targetRatio;
+      sy = (img.height - sh) * 0.5;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas context unavailable");
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", 0.82)
+    );
+    if (!blob) throw new Error("Could not encode WebP avatar");
+    return blob;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export function CarSettingsModal({
   initialTab,
   car,
+  carAvatarUrl,
   cars,
   familyMembers,
   onClose,
   onSaved,
 }: CarSettingsModalProps) {
   const [tab, setTab] = useState<"car" | "family">(initialTab);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(
+    carAvatarUrl ?? null
+  );
+  const [avatarUploading, setAvatarUploading] = useState(false);
+
   const [carForm, setCarForm] = useState({
     nickname: car.nickname,
     make: car.make === "Configure Make" ? "" : car.make,
@@ -58,6 +123,61 @@ export function CarSettingsModal({
   const [saving, setSaving] = useState(false);
   const [sendingDigest, setSendingDigest] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  async function handleAvatarUpload(file: File) {
+    setAvatarUploading(true);
+    setStatusMsg(null);
+    try {
+      const webpBlob = await compressCarAvatarToWebp(file);
+      const supabase = createClient();
+      const avatarPath = `car-${car.id}.webp`;
+
+      const { error: upErr } = await supabase.storage
+        .from("car-avatars")
+        .upload(avatarPath, webpBlob, {
+          contentType: "image/webp",
+          upsert: true,
+        });
+      if (upErr) throw upErr;
+
+      const { error: dbErr } = await supabase
+        .from("cars")
+        .update({ avatar_path: avatarPath })
+        .eq("id", car.id);
+      if (dbErr) throw dbErr;
+
+      setAvatarPreview(URL.createObjectURL(webpBlob));
+      setStatusMsg(
+        `Updated ${car.nickname} photo (${Math.round(webpBlob.size / 1024)} KB compressed WebP).`
+      );
+      onSaved();
+    } catch (err) {
+      setStatusMsg(
+        err instanceof Error ? err.message : "Failed to upload car avatar"
+      );
+    } finally {
+      setAvatarUploading(false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    setAvatarUploading(true);
+    setStatusMsg(null);
+    try {
+      const supabase = createClient();
+      if (car.avatar_path) {
+        await supabase.storage.from("car-avatars").remove([car.avatar_path]);
+      }
+      await supabase
+        .from("cars")
+        .update({ avatar_path: "" })
+        .eq("id", car.id);
+      setAvatarPreview(null);
+      onSaved();
+    } finally {
+      setAvatarUploading(false);
+    }
+  }
 
   async function saveCar(e: React.FormEvent) {
     e.preventDefault();
@@ -195,6 +315,67 @@ export function CarSettingsModal({
 
           {tab === "car" ? (
             <form onSubmit={saveCar} className="space-y-3.5">
+              {/* Car Avatar Photo Uploader */}
+              <div className="flex items-center gap-4 p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800">
+                <div className="h-20 w-28 rounded-xl bg-zinc-900 border border-zinc-800 overflow-hidden flex items-center justify-center shrink-0 relative">
+                  {avatarPreview ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={avatarPreview}
+                      alt={car.nickname}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Car
+                      className="h-7 w-7"
+                      style={{ color: carForm.accent_color || "#38bdf8" }}
+                    />
+                  )}
+                </div>
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <p className="text-xs font-medium text-zinc-200">
+                    Car Photo / Avatar
+                  </p>
+                  <p className="text-[11px] text-zinc-400">
+                    Auto-compressed to ~45 KB WebP so all 3 car photos fit in
+                    a fraction of a megabyte.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <label className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                      {avatarUploading ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Camera className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {avatarPreview ? "Change Photo" : "Upload Car Photo"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        disabled={avatarUploading}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleAvatarUpload(f);
+                        }}
+                      />
+                    </label>
+                    {avatarPreview && (
+                      <button
+                        type="button"
+                        disabled={avatarUploading}
+                        onClick={handleRemoveAvatar}
+                        className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-red-400" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs text-zinc-400 mb-1">
@@ -435,9 +616,9 @@ export function CarSettingsModal({
           ) : (
             <form onSubmit={saveFamily} className="space-y-4">
               <p className="text-xs text-zinc-400">
-                Add Dad&apos;s and Mom&apos;s email addresses below. When they sign
-                in on <span className="font-mono text-zinc-200">/login</span>,
-                the dashboard opens automatically to their default car while
+                Add Dad&apos;s and Mom&apos;s email addresses below. When they
+                sign in on <span className="font-mono text-zinc-200">/login</span>
+                , the dashboard opens automatically to their default car while
                 still letting everyone inspect all 3 cars.
               </p>
 
