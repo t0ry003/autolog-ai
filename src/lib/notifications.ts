@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { metric } from "@vercel/functions";
+import nodemailer from "nodemailer";
 import { COMPLIANCE_META, daysUntil, formatDateRo } from "@/lib/format";
 import type { ComplianceType, Database } from "@/types/database";
 
@@ -121,22 +122,47 @@ export async function runExpirationNotifications(opts: {
 
   candidates.sort((a, b) => a.daysLeft - b.daysLeft);
 
+  const rawGmailPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
+  const gmailUser =
+    process.env.GMAIL_USER?.trim() || "rarescolteanu@gmail.com";
+  const useGmailSmtp = Boolean(rawGmailPass);
+
   const resendKey = process.env.RESEND_API_KEY?.trim();
   const fromEmail =
     process.env.RESEND_FROM_EMAIL?.trim() ||
     "Miracol AutoLog AI <onboarding@resend.dev>";
 
-  if (!resendKey) {
+  if (!useGmailSmtp && !resendKey) {
     return {
       sentCount: 0,
+      provider: "none" as const,
+      deliveredRecipients: [] as string[],
+      sandboxSkippedRecipients: [] as string[],
+      failedRecipients: [] as string[],
       recipients: recipients.map((r) => r.email),
       candidatesCount: candidates.length,
       skippedReason:
-        "RESEND_API_KEY is not set yet. Add RESEND_API_KEY in Vercel Environment Variables / .env.local to deliver emails.",
+        "Neither GMAIL_APP_PASSWORD nor RESEND_API_KEY is configured yet.",
     };
   }
 
+  const smtpTransporter = useGmailSmtp
+    ? nodemailer.createTransport({
+        host: "smtp.gmail.com",
+        port: 465,
+        secure: true,
+        auth: {
+          user: gmailUser,
+          pass: rawGmailPass,
+        },
+      })
+    : null;
+
   let sentCount = 0;
+  const deliveredRecipients: string[] = [];
+  const sandboxSkippedRecipients: string[] = [];
+  const failedRecipients: string[] = [];
+  let lastFatalError: string | null = null;
 
   for (const recipient of recipients) {
     const unsent = forceTestDigest
@@ -181,7 +207,7 @@ export async function runExpirationNotifications(opts: {
     const html = `
       <div style="font-family:Inter,-apple-system,sans-serif;background:#09090b;color:#fafafa;padding:28px;border-radius:16px;max-width:640px;margin:0 auto;">
         <h2 style="margin:0 0 6px;font-size:20px;">Miracol AutoLog AI · Family Garage</h2>
-        <p style="margin:0 0 20px;color:#a1a1aa;font-size:14px;">Hi ${recipient.name}, here are your upcoming ITP, RCA, Rovinietă &amp; scheduled service deadlines:</p>
+        <p style="margin:0 0 20px;color:#a1a1aa;font-size:14px;">Hi ${recipient.name}, here are your upcoming ITP, RCA, Rovinietă &amp; scheduled service deadlines across our 3 family cars:</p>
         <table style="width:100%;border-collapse:collapse;font-size:13px;background:#111114;border:1px solid #27272a;border-radius:10px;overflow:hidden;">
           <thead>
             <tr style="background:#18181b;color:#a1a1aa;text-align:left;">
@@ -196,49 +222,96 @@ export async function runExpirationNotifications(opts: {
       </div>
     `;
 
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [recipient.email],
-        subject,
-        html,
-      }),
-    });
+    try {
+      if (smtpTransporter) {
+        await smtpTransporter.sendMail({
+          from: `"Miracol AutoLog AI" <${gmailUser}>`,
+          to: recipient.email,
+          subject,
+          html,
+        });
+      } else {
+        const res = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: fromEmail,
+            to: [recipient.email],
+            subject,
+            html,
+          }),
+        });
 
-    if (!res.ok) {
-      const errText = await res.text();
-      metric("notifications.email_sent", 1, { outcome: "error" });
-      throw new Error(`Resend API error (${res.status}): ${errText}`);
-    }
-
-    sentCount++;
-    metric("notifications.email_sent", 1, { outcome: "success" });
-
-    if (!forceTestDigest && unsent.length > 0) {
-      await supabase.from("notification_logs").upsert(
-        unsent.map((c) => ({
-          execution_id: executionId,
-          target_kind: c.targetKind,
-          target_id: c.targetId,
-          milestone_days: c.milestone,
-          recipient_email: recipient.email,
-        })),
-        {
-          onConflict: "target_kind,target_id,milestone_days,recipient_email",
-          ignoreDuplicates: true,
+        if (!res.ok) {
+          const errText = await res.text();
+          if (
+            res.status === 403 &&
+            errText.toLowerCase().includes("only send testing emails")
+          ) {
+            sandboxSkippedRecipients.push(recipient.email);
+            metric("notifications.email_sent", 1, {
+              outcome: "sandbox_skipped",
+            });
+            continue;
+          }
+          failedRecipients.push(recipient.email);
+          lastFatalError = `Resend API error (${res.status}) for ${recipient.email}: ${errText}`;
+          metric("notifications.email_sent", 1, { outcome: "error" });
+          continue;
         }
-      );
+      }
+
+      sentCount++;
+      deliveredRecipients.push(recipient.email);
+      metric("notifications.email_sent", 1, { outcome: "success" });
+
+      if (!forceTestDigest && unsent.length > 0) {
+        await supabase.from("notification_logs").upsert(
+          unsent.map((c) => ({
+            execution_id: executionId,
+            target_kind: c.targetKind,
+            target_id: c.targetId,
+            milestone_days: c.milestone,
+            recipient_email: recipient.email,
+          })),
+          {
+            onConflict: "target_kind,target_id,milestone_days,recipient_email",
+            ignoreDuplicates: true,
+          }
+        );
+      }
+    } catch (sendErr) {
+      failedRecipients.push(recipient.email);
+      lastFatalError =
+        sendErr instanceof Error ? sendErr.message : String(sendErr);
+      metric("notifications.email_sent", 1, { outcome: "error" });
     }
   }
 
+  if (sentCount === 0 && failedRecipients.length > 0 && lastFatalError) {
+    throw new Error(lastFatalError);
+  }
+
+  const warningMessage =
+    sandboxSkippedRecipients.length > 0
+      ? `Resend sandbox (onboarding@resend.dev) delivered to ${
+          deliveredRecipients.join(", ") || "owner inbox"
+        }, and skipped ${sandboxSkippedRecipients.join(
+          ", "
+        )} (Resend requires either a verified custom domain or GMAIL_APP_PASSWORD to email external addresses).`
+      : undefined;
+
   return {
     sentCount,
+    provider: useGmailSmtp ? ("gmail_smtp" as const) : ("resend" as const),
+    deliveredRecipients,
+    sandboxSkippedRecipients,
+    failedRecipients,
     recipients: recipients.map((r) => r.email),
     candidatesCount: candidates.length,
+    warningMessage,
   };
 }

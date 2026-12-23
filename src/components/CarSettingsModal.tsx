@@ -252,15 +252,24 @@ export function CarSettingsModal({
       const res = await fetch("/api/notifications/run", { method: "POST" });
       const data = (await res.json()) as {
         sentCount?: number;
+        deliveredRecipients?: string[];
+        sandboxSkippedRecipients?: string[];
+        warningMessage?: string;
         skippedReason?: string;
         error?: string;
       };
       if (!res.ok) throw new Error(data.error || "Digest failed");
       if (data.skippedReason) {
         setStatusMsg(data.skippedReason);
+      } else if (data.warningMessage) {
+        setStatusMsg(data.warningMessage);
       } else {
+        const list =
+          data.deliveredRecipients && data.deliveredRecipients.length > 0
+            ? ` (${data.deliveredRecipients.join(", ")})`
+            : "";
         setStatusMsg(
-          `Sent test expiration digest to ${data.sentCount ?? 0} family inbox(es)!`
+          `Sent test expiration digest to ${data.sentCount ?? 0} family inbox(es)${list}!`
         );
       }
     } catch (err) {
