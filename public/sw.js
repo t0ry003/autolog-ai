@@ -6,6 +6,12 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+// Required by Chromium/Android PWA installability criteria (beforeinstallprompt)
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
+  // Let browser handle network requests directly while satisfying SW fetch capability
+});
+
 self.addEventListener("push", (event) => {
   let payload = {
     title: "Miracol AutoLog AI",
@@ -26,8 +32,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icon.svg",
-      badge: "/icon.svg",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
       tag: payload.tag || "miracol-autolog-expiry",
       renotify: true,
       data: { url: payload.url || "/" },
@@ -37,7 +43,8 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "/";
+  const targetUrl =
+    (event.notification.data && event.notification.data.url) || "/";
 
   event.waitUntil(
     self.clients

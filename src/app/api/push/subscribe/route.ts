@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import {
   requireAuthorizedMember,
@@ -6,6 +6,32 @@ import {
   verifySameOrigin,
 } from "@/lib/security";
 import { sendPushToSubscriptions } from "@/lib/webpush";
+
+export async function GET(request: NextRequest) {
+  const supabase = await createClient();
+  const auth = await requireAuthorizedMember(supabase);
+  if (!auth) {
+    return NextResponse.json({ subscribed: false }, { status: 401 });
+  }
+
+  const endpoint = request.nextUrl.searchParams.get("endpoint")?.trim() || "";
+  if (!endpoint) {
+    const { count } = await supabase
+      .from("push_subscriptions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", auth.userId);
+    return NextResponse.json({ subscribed: (count ?? 0) > 0 });
+  }
+
+  const { data } = await supabase
+    .from("push_subscriptions")
+    .select("id")
+    .eq("user_id", auth.userId)
+    .eq("endpoint", endpoint)
+    .maybeSingle();
+
+  return NextResponse.json({ subscribed: Boolean(data) });
+}
 
 export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {

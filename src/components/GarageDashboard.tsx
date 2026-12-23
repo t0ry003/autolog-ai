@@ -315,6 +315,7 @@ export function GarageDashboard({
   }, [cars, complianceItems]);
 
   const pushState = useBrowserNotifications(
+    currentMember.id,
     useMemo(
       () =>
         urgentFleetAlerts.map((a) => ({

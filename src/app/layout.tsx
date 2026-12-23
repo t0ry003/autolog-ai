@@ -16,9 +16,20 @@ export const metadata: Metadata = {
   title: "Miracol AutoLog AI — 3-Car Service, ITP & RCA Vault",
   description:
     "Private AI-powered car maintenance, Romanian ITP, RCA, Rovinietă & service history cloud tracker for Rareș, Claudiu, and Mirela.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Miracol AutoLog",
+  },
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
 };
 
@@ -39,6 +50,20 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
       <body className="min-h-full bg-zinc-950 text-zinc-100 font-sans">
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.addEventListener('beforeinstallprompt', function(e) {
+                e.preventDefault();
+                window.__miracolInstallPrompt = e;
+                window.dispatchEvent(new Event('miracol-install-ready'));
+              });
+              if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js').catch(function(){});
+              }
+            `,
+          }}
+        />
         {children}
       </body>
     </html>
