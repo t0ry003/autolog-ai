@@ -275,6 +275,186 @@ function addMonthsIso(dateStr: string, months: number): string | null {
   return d.toISOString().slice(0, 10);
 }
 
+function isValidIsoDate(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return false;
+  const [y, m, d] = trimmed.split("-").map(Number);
+  if (y < 1995 || y > 2050 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const parsed = new Date(Date.UTC(y, m - 1, d));
+  return (
+    parsed.getUTCFullYear() === y &&
+    parsed.getUTCMonth() === m - 1 &&
+    parsed.getUTCDate() === d
+  );
+}
+
+function cleanJsonText(raw: string): string {
+  const trimmed = raw.trim();
+  const fenceMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenceMatch ? fenceMatch[1].trim() : trimmed;
+}
+
+function normalizeDraft(draft: ExtractedDocumentDraft): ExtractedDocumentDraft {
+  const validFrom = isValidIsoDate(draft.valid_from)
+    ? draft.valid_from.slice(0, 10)
+    : null;
+  let expiresAt = isValidIsoDate(draft.expires_at)
+    ? draft.expires_at.slice(0, 10)
+    : null;
+  const serviceDate = isValidIsoDate(draft.service_date)
+    ? draft.service_date.slice(0, 10)
+    : null;
+  const nextDueDate = isValidIsoDate(draft.next_due_date)
+    ? draft.next_due_date.slice(0, 10)
+    : null;
+
+  // Swap inverted compliance dates (e.g. if AI flipped start/end)
+  let finalValidFrom = validFrom;
+  if (finalValidFrom && expiresAt && expiresAt < finalValidFrom) {
+    const tmp = finalValidFrom;
+    finalValidFrom = expiresAt;
+    expiresAt = tmp;
+  }
+
+  const odometerKm =
+    typeof draft.odometer_km === "number" &&
+    Number.isFinite(draft.odometer_km) &&
+    draft.odometer_km >= 0 &&
+    draft.odometer_km <= 1_500_000
+      ? Math.round(draft.odometer_km)
+      : null;
+
+  const costAmount =
+    typeof draft.cost_amount === "number" &&
+    Number.isFinite(draft.cost_amount) &&
+    draft.cost_amount >= 0
+      ? Math.round(draft.cost_amount * 100) / 100
+      : 0;
+
+  const confidence =
+    typeof draft.confidence === "number" && Number.isFinite(draft.confidence)
+      ? Math.max(0, Math.min(1, draft.confidence))
+      : 0.7;
+
+  return {
+    ...draft,
+    detected_vin: normalizeVin(draft.detected_vin || ""),
+    detected_plate: (draft.detected_plate || "").trim().toUpperCase(),
+    odometer_km: odometerKm,
+    cost_amount: costAmount,
+    valid_from: finalValidFrom,
+    expires_at: expiresAt,
+    service_date: serviceDate,
+    next_due_date: nextDueDate,
+    line_items: Array.isArray(draft.line_items) ? draft.line_items : [],
+    confidence,
+  };
+}
+
+function classifyGeminiError(err: unknown): {
+  status: number;
+  code: string;
+  message: string;
+  retryable: boolean;
+} {
+  const raw =
+    err instanceof Error
+      ? err.message
+      : typeof err === "string"
+      ? err
+      : String(err ?? "");
+  const lower = raw.toLowerCase();
+
+  if (
+    lower.includes("503") ||
+    lower.includes("unavailable") ||
+    lower.includes("high demand") ||
+    lower.includes("overloaded") ||
+    lower.includes("try again later")
+  ) {
+    return {
+      status: 503,
+      code: "AI_BUSY",
+      message:
+        "The AI scanner is busy right now. Wait a few seconds and tap Try Again — or enter the details manually.",
+      retryable: true,
+    };
+  }
+
+  if (
+    lower.includes("429") ||
+    lower.includes("resource_exhausted") ||
+    lower.includes("rate limit") ||
+    lower.includes("quota")
+  ) {
+    return {
+      status: 429,
+      code: "AI_RATE_LIMIT",
+      message:
+        "The free AI scanner hit its temporary limit. Please wait about a minute and tap Try Again, or enter the details manually.",
+      retryable: true,
+    };
+  }
+
+  if (
+    lower.includes("timeout") ||
+    lower.includes("aborted") ||
+    lower.includes("etimedout") ||
+    lower.includes("fetch failed") ||
+    lower.includes("network")
+  ) {
+    return {
+      status: 504,
+      code: "AI_TIMEOUT",
+      message:
+        "The scan took too long because of a slow connection. Please tap Try Again.",
+      retryable: true,
+    };
+  }
+
+  if (
+    lower.includes("invalid_argument") ||
+    lower.includes("unable to process") ||
+    lower.includes("empty response") ||
+    lower.includes("json")
+  ) {
+    return {
+      status: 422,
+      code: "UNREADABLE_DOC",
+      message:
+        "We couldn't read this photo clearly. Try a brighter, flat photo without glare — or enter the details manually.",
+      retryable: false,
+    };
+  }
+
+  return {
+    status: 500,
+    code: "EXTRACT_FAILED",
+    message:
+      "Something went wrong while reading this document. Please tap Try Again or fill in the details manually.",
+    retryable: true,
+  };
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("AI request timeout")), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function deterministicMatchCar(
   cars: CarRow[],
   detectedVin: string,
@@ -456,50 +636,70 @@ ${JSON.stringify(garageSummary, null, 2)}
     let lastError: unknown;
 
     for (const modelName of candidateModels) {
-      try {
-        const response = await ai.models.generateContent({
-          model: modelName,
-          contents: [
-            {
-              role: "user",
-              parts: [
+      // Retry each free model once on transient 503/429/timeout spikes before falling back
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const response = await withTimeout(
+            ai.models.generateContent({
+              model: modelName,
+              contents: [
                 {
-                  inlineData: {
-                    mimeType: body.mimeType,
-                    data: body.base64Data,
-                  },
-                },
-                {
-                  text: "Extract all structured vehicle, compliance expiration, service invoice fields, and a full text summary from this document.",
+                  role: "user",
+                  parts: [
+                    {
+                      inlineData: {
+                        mimeType: body.mimeType,
+                        data: body.base64Data,
+                      },
+                    },
+                    {
+                      text: "Extract all structured vehicle, compliance expiration, service invoice fields, and a full text summary from this document.",
+                    },
+                  ],
                 },
               ],
-            },
-          ],
-          config: {
-            systemInstruction,
-            temperature: 0.1,
-            maxOutputTokens: 1536,
-            thinkingConfig: { thinkingBudget: 0 },
-            responseMimeType: "application/json",
-            responseSchema: EXTRACTION_SCHEMA,
-          },
-        });
-        if (response.text) {
-          rawText = response.text;
-          usedModel = modelName;
-          promptTokens = response.usageMetadata?.promptTokenCount ?? 0;
-          outputTokens = response.usageMetadata?.candidatesTokenCount ?? 0;
-          break;
+              config: {
+                systemInstruction,
+                temperature: 0.1,
+                maxOutputTokens: 1536,
+                thinkingConfig: { thinkingBudget: 0 },
+                responseMimeType: "application/json",
+                responseSchema: EXTRACTION_SCHEMA,
+              },
+            }),
+            22_000
+          );
+          if (response.text) {
+            rawText = response.text;
+            usedModel = modelName;
+            promptTokens = response.usageMetadata?.promptTokenCount ?? 0;
+            outputTokens = response.usageMetadata?.candidatesTokenCount ?? 0;
+            break;
+          }
+          lastError = new Error("Gemini returned an empty response");
+        } catch (err) {
+          lastError = err;
+          const info = classifyGeminiError(err);
+          if (!info.retryable || attempt === 1) {
+            break;
+          }
+          await sleep(650 + Math.floor(Math.random() * 550));
         }
-      } catch (err) {
-        lastError = err;
       }
+      if (rawText) break;
     }
 
     if (!rawText) {
-      throw lastError instanceof Error
-        ? lastError
-        : new Error("Gemini returned an empty response");
+      const friendly = classifyGeminiError(lastError);
+      metric("ai.document_extract", 1, { outcome: friendly.code.toLowerCase() });
+      return NextResponse.json(
+        {
+          error: friendly.message,
+          code: friendly.code,
+          retryable: friendly.retryable,
+        },
+        { status: friendly.status }
+      );
     }
 
     await supabase.from("ai_usage_logs").insert({
@@ -509,7 +709,9 @@ ${JSON.stringify(garageSummary, null, 2)}
       output_tokens: outputTokens,
     });
 
-    const parsed = JSON.parse(rawText) as ExtractedDocumentDraft;
+    const parsed = normalizeDraft(
+      JSON.parse(cleanJsonText(rawText)) as ExtractedDocumentDraft
+    );
     const match = deterministicMatchCar(
       cars ?? [],
       parsed.detected_vin,
@@ -553,15 +755,15 @@ ${JSON.stringify(garageSummary, null, 2)}
       },
     });
   } catch (err) {
-    metric("ai.document_extract", 1, { outcome: "error" });
+    const friendly = classifyGeminiError(err);
+    metric("ai.document_extract", 1, { outcome: friendly.code.toLowerCase() });
     return NextResponse.json(
       {
-        error: sanitizeErrorMessage(
-          err,
-          "Failed to extract document with Gemini"
-        ),
+        error: sanitizeErrorMessage(new Error(friendly.message), friendly.message),
+        code: friendly.code,
+        retryable: friendly.retryable,
       },
-      { status: 500 }
+      { status: friendly.status }
     );
   } finally {
     metric("ai.document_extract.duration_ms", performance.now() - startedAt);

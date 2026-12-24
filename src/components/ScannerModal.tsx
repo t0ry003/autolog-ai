@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Camera,
@@ -8,6 +8,7 @@ import {
   FileText,
   Loader2,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -161,6 +162,13 @@ export function ScannerModal({
   const [syncCarIdentity, setSyncCarIdentity] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState(false);
+  const lastPayloadRef = useRef<{
+    base64Data: string;
+    mimeType: string;
+    fileName: string;
+    previewUrl: string | null;
+  } | null>(null);
   const [quota, setQuota] = useState<{
     dailyUsed: number;
     dailyLimit: number;
@@ -188,27 +196,33 @@ export function ScannerModal({
     };
   }, []);
 
-  async function handleFileSelected(file: File) {
+  async function runExtraction(payloadData: {
+    base64Data: string;
+    mimeType: string;
+    fileName: string;
+    previewUrl: string | null;
+  }) {
     setErrorMsg(null);
+    setCanRetry(false);
     setStep("extracting");
+    lastPayloadRef.current = payloadData;
+    setLocalPreview({
+      fileName: payloadData.fileName,
+      previewUrl: payloadData.previewUrl,
+    });
 
     try {
-      const { base64Data, mimeType, previewUrl } =
-        await fileToNormalizedPayload(file);
-
-      setLocalPreview({ fileName: file.name, previewUrl });
-
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          base64Data,
-          mimeType,
+          base64Data: payloadData.base64Data,
+          mimeType: payloadData.mimeType,
           selectedCarId: initialCarId,
         }),
       });
 
-      const payload = (await res.json()) as {
+      const payload = (await res.json().catch(() => ({}))) as {
         draft?: ExtractedDocumentDraft;
         quota?: {
           dailyUsed: number;
@@ -217,6 +231,7 @@ export function ScannerModal({
           monthlyLimit: number;
         };
         error?: string;
+        retryable?: boolean;
       };
 
       if (payload.quota) {
@@ -226,10 +241,10 @@ export function ScannerModal({
       if (!res.ok || !payload.draft) {
         setErrorMsg(
           payload.error ||
-            "AI extraction unavailable — you can still fill and save the details manually."
+            "Something went wrong while reading this document. Please tap Try Again or fill in the details manually."
         );
-        setDraft(emptyDraft(initialCarId, "service", presetComplianceType));
-        setStep("review");
+        setCanRetry(payload.retryable !== false);
+        setStep("upload");
         return;
       }
 
@@ -238,10 +253,34 @@ export function ScannerModal({
         matched_car_id: payload.draft.matched_car_id ?? initialCarId,
       });
       setStep("review");
-    } catch (err) {
+    } catch {
       setErrorMsg(
-        err instanceof Error ? err.message : "Scan failed — please try again."
+        "Could not reach the scanner right now. Check your connection and tap Try Again."
       );
+      setCanRetry(true);
+      setStep("upload");
+    }
+  }
+
+  async function handleFileSelected(file: File) {
+    setErrorMsg(null);
+    setCanRetry(false);
+    setStep("extracting");
+
+    try {
+      const { base64Data, mimeType, previewUrl } =
+        await fileToNormalizedPayload(file);
+      await runExtraction({
+        base64Data,
+        mimeType,
+        fileName: file.name,
+        previewUrl,
+      });
+    } catch {
+      setErrorMsg(
+        "We couldn't open this file. Please choose a clear photo (JPG/PNG) or a PDF under 4 MB."
+      );
+      setCanRetry(false);
       setStep("upload");
     }
   }
@@ -446,9 +485,45 @@ export function ScannerModal({
 
         <div className="p-5 overflow-y-auto space-y-5">
           {errorMsg && (
-            <div className="rounded-xl bg-amber-500/10 border border-amber-500/35 px-3.5 py-2.5 text-xs text-amber-200 flex items-start gap-2.5">
-              <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
-              <span>{errorMsg}</span>
+            <div className="rounded-2xl bg-amber-500/10 border border-amber-500/35 p-4 text-xs text-amber-100 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-amber-200">
+                    Couldn&apos;t finish scanning this document
+                  </p>
+                  <p className="text-amber-100/85 leading-relaxed">{errorMsg}</p>
+                </div>
+              </div>
+              {step === "upload" && (canRetry || lastPayloadRef.current) && (
+                <div className="flex flex-wrap items-center gap-2 pl-6">
+                  {lastPayloadRef.current && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (lastPayloadRef.current) {
+                          runExtraction(lastPayloadRef.current);
+                        }
+                      }}
+                      className="h-8 px-3.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-zinc-950 font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>Try Again</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setDraft(emptyDraft(initialCarId, presetComplianceType ? "compliance" : "service", presetComplianceType));
+                      setStep("review");
+                    }}
+                    className="h-8 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-medium cursor-pointer transition"
+                  >
+                    Enter Manually
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -524,6 +599,15 @@ export function ScannerModal({
 
           {step === "review" && (
             <form onSubmit={handleSave} className="space-y-4">
+              {localPreview && draft.confidence < 0.65 && (
+                <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 text-xs text-amber-200 flex items-center gap-2">
+                  <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <span>
+                    This photo was a little hard to read — please double-check
+                    the dates and amount before saving.
+                  </span>
+                </div>
+              )}
               {localPreview && (
                 <div className="flex items-center gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800">
                   {localPreview.previewUrl ? (
