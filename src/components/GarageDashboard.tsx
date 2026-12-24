@@ -43,6 +43,7 @@ import {
   formatMoney,
 } from "@/lib/format";
 import { BrandLogo } from "@/components/BrandLogo";
+import { AnimatedSheet } from "@/components/AnimatedSheet";
 import { ScannerModal } from "@/components/ScannerModal";
 import { CarSettingsModal } from "@/components/CarSettingsModal";
 import {
@@ -1333,14 +1334,13 @@ export function GarageDashboard({
       </nav>
 
       {/* Mobile Account Drawer */}
-      {mobileMenuOpen && (
-        <div
-          className="anim-backdrop fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:hidden"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setMobileMenuOpen(false);
-          }}
-        >
-          <div className="anim-sheet w-full bg-zinc-900 border-t border-zinc-800 rounded-t-3xl p-5 space-y-4 safe-pb">
+      <AnimatedSheet
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        mobileOnly
+      >
+        {(closeMenu) => (
+          <div className="p-5 space-y-4">
             <div className="flex justify-center -mt-2 mb-1">
               <div className="h-1 w-10 rounded-full bg-zinc-700" />
             </div>
@@ -1357,7 +1357,7 @@ export function GarageDashboard({
               </div>
               <button
                 type="button"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={closeMenu}
                 aria-label="Close"
                 className="h-8 w-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 cursor-pointer"
               >
@@ -1369,11 +1369,11 @@ export function GarageDashboard({
               <button
                 type="button"
                 onClick={() => {
-                  setMobileMenuOpen(false);
+                  closeMenu();
                   pushState.clearFeedback();
                   pushState.setSheetOpen(true);
                 }}
-                className="w-full h-11 px-4 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-sm font-medium text-zinc-200 flex items-center gap-3 cursor-pointer"
+                className="w-full h-11 px-4 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-sm font-medium text-zinc-200 flex items-center gap-3 cursor-pointer transition"
               >
                 <Sparkles className="h-4 w-4 text-sky-400" />
                 <span>Alerts &amp; App Install</span>
@@ -1382,10 +1382,10 @@ export function GarageDashboard({
               <button
                 type="button"
                 onClick={() => {
-                  setMobileMenuOpen(false);
+                  closeMenu();
                   setSettingsModal({ open: true, tab: "family" });
                 }}
-                className="w-full h-11 px-4 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-sm font-medium text-zinc-200 flex items-center gap-3 cursor-pointer"
+                className="w-full h-11 px-4 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-sm font-medium text-zinc-200 flex items-center gap-3 cursor-pointer transition"
               >
                 <Users className="h-4 w-4 text-sky-400" />
                 <span>Users &amp; Email Digests</span>
@@ -1394,7 +1394,7 @@ export function GarageDashboard({
               <form action="/auth/signout" method="post">
                 <button
                   type="submit"
-                  className="w-full h-11 px-4 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-sm font-medium text-red-300 flex items-center gap-3 cursor-pointer"
+                  className="w-full h-11 px-4 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-sm font-medium text-red-300 flex items-center gap-3 cursor-pointer transition"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>Sign Out</span>
@@ -1402,8 +1402,8 @@ export function GarageDashboard({
               </form>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatedSheet>
 
       {/* Alerts & App Install Sheet */}
       <AlertsCenterModal state={pushState} />

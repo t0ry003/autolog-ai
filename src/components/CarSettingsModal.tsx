@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { AnimatedSheet } from "@/components/AnimatedSheet";
 import type { CarRow, FamilyMemberRow } from "@/types/database";
 
 interface CarSettingsModalProps {
@@ -287,8 +288,9 @@ export function CarSettingsModal({
   }
 
   return (
-    <div className="anim-backdrop fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-      <div className="anim-sheet w-full max-w-2xl bg-zinc-900 border border-zinc-800 rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden safe-pb">
+    <AnimatedSheet open onClose={onClose} maxWidthClass="max-w-2xl">
+      {(closeWithAnim) => (
+        <>
         <div className="flex justify-center pt-2.5 sm:hidden shrink-0">
           <div className="h-1 w-10 rounded-full bg-zinc-700" />
         </div>
@@ -318,7 +320,7 @@ export function CarSettingsModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeWithAnim}
             aria-label="Close"
             className="h-8 w-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer"
           >
@@ -619,7 +621,7 @@ export function CarSettingsModal({
               <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={closeWithAnim}
                   className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-medium cursor-pointer"
                 >
                   Cancel
@@ -790,7 +792,8 @@ export function CarSettingsModal({
             </form>
           )}
         </div>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedSheet>
   );
 }

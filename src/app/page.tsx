@@ -5,6 +5,7 @@ import {
   GarageDashboard,
   UnauthorizedHouseholdScreen,
 } from "@/components/GarageDashboard";
+import { GarageSkeleton } from "@/components/GarageSkeleton";
 
 async function GarageContent() {
   const supabase = await createClient();
@@ -88,13 +89,7 @@ async function GarageContent() {
 
 export default function HomePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center text-xs font-mono">
-          Loading Miracol AutoLog AI…
-        </div>
-      }
-    >
+    <Suspense fallback={<GarageSkeleton />}>
       <GarageContent />
     </Suspense>
   );

@@ -91,6 +91,46 @@ body {
   }
 }
 
+@keyframes backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-down {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0);
+  }
+}
+
+@keyframes modal-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.97);
+  }
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
 .anim-enter {
   animation: fade-up 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -103,21 +143,46 @@ body {
   animation: backdrop-in 0.2s ease-out both;
 }
 
+.anim-backdrop-out {
+  animation: backdrop-out 0.18s ease-in both;
+}
+
 .anim-sheet {
   animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-sheet-out {
+  animation: sheet-down 0.2s cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 @media (min-width: 640px) {
   .anim-sheet {
     animation: modal-pop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+  .anim-sheet-out {
+    animation: modal-out 0.18s ease-in both;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(39, 39, 42, 0.45) 0%,
+    rgba(63, 63, 70, 0.55) 50%,
+    rgba(39, 39, 42, 0.45) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .anim-enter,
   .anim-car-swap,
   .anim-backdrop,
-  .anim-sheet {
+  .anim-backdrop-out,
+  .anim-sheet,
+  .anim-sheet-out,
+  .skeleton {
     animation: none !important;
   }
 }

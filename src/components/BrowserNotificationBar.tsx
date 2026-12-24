@@ -15,6 +15,7 @@ import {
   Smartphone,
   X,
 } from "lucide-react";
+import { AnimatedSheet } from "@/components/AnimatedSheet";
 
 export interface UrgentAlertItem {
   id: string;
@@ -640,25 +641,14 @@ export function AlertsCenterModal({
     sendTestPush,
   } = state;
 
-  useEffect(() => {
-    if (!sheetOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSheetOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [sheetOpen, setSheetOpen]);
-
-  if (!sheetOpen) return null;
-
   return (
-    <div
-      className="anim-backdrop fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) setSheetOpen(false);
-      }}
+    <AnimatedSheet
+      open={sheetOpen}
+      onClose={() => setSheetOpen(false)}
+      maxWidthClass="max-w-md"
     >
-      <div className="anim-sheet w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden safe-pb">
+      {(closeWithAnim) => (
+        <>
         <div className="flex justify-center pt-2.5 sm:hidden">
           <div className="h-1 w-10 rounded-full bg-zinc-700" />
         </div>
@@ -679,7 +669,7 @@ export function AlertsCenterModal({
           </div>
           <button
             type="button"
-            onClick={() => setSheetOpen(false)}
+            onClick={closeWithAnim}
             aria-label="Close"
             className="h-8 w-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer"
           >
@@ -830,7 +820,8 @@ export function AlertsCenterModal({
             </div>
           )}
         </div>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedSheet>
   );
 }
