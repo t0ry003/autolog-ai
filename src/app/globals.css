@@ -37,3 +37,87 @@ body {
 .safe-pt {
   padding-top: env(safe-area-inset-top);
 }
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes car-swap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.anim-enter {
+  animation: fade-up 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-car-swap {
+  animation: car-swap 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-backdrop {
+  animation: backdrop-in 0.2s ease-out both;
+}
+
+.anim-sheet {
+  animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 640px) {
+  .anim-sheet {
+    animation: modal-pop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-enter,
+  .anim-car-swap,
+  .anim-backdrop,
+  .anim-sheet {
+    animation: none !important;
+  }
+}

@@ -430,11 +430,16 @@ export function GarageDashboard({
 
       <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-4 sm:pt-6 space-y-5 sm:space-y-6">
         {/* Stable, Always-Dismissible Notification / Install Banner */}
-        <BrowserNotificationPopup state={pushState} />
+        <div className="anim-enter" style={{ animationDelay: "20ms" }}>
+          <BrowserNotificationPopup state={pushState} />
+        </div>
 
         {/* Upcoming Expirations Alert Strip */}
         {urgentFleetAlerts.length > 0 && (
-          <div className="rounded-2xl bg-amber-500/8 border border-amber-500/25 p-3.5 sm:p-4 space-y-2.5">
+          <div
+            className="anim-enter rounded-2xl bg-amber-500/8 border border-amber-500/25 p-3.5 sm:p-4 space-y-2.5"
+            style={{ animationDelay: "40ms" }}
+          >
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
               <p className="text-[11px] font-mono font-semibold text-amber-200 uppercase tracking-wider">
@@ -465,7 +470,11 @@ export function GarageDashboard({
         )}
 
         {/* 3-Car Switcher: Horizontal snap carousel on phone, 4-col grid on desktop */}
-        <section aria-label="Garage vehicles" className="-mx-4 px-4 sm:mx-0 sm:px-0">
+        <section
+          aria-label="Garage vehicles"
+          className="anim-enter -mx-4 px-4 sm:mx-0 sm:px-0"
+          style={{ animationDelay: "70ms" }}
+        >
           <div className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible pb-1">
             {cars.map((c) => {
               const isSelected = selectedView === c.id;
@@ -481,7 +490,7 @@ export function GarageDashboard({
                   key={c.id}
                   type="button"
                   onClick={() => setSelectedView(c.id)}
-                  className={`snap-start shrink-0 w-[235px] sm:w-auto text-left rounded-2xl p-3 border transition cursor-pointer ${
+                  className={`snap-start shrink-0 w-[235px] sm:w-auto text-left rounded-2xl p-3 border transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                     isSelected
                       ? "bg-zinc-900 border-sky-400/60 shadow-[0_0_0_1px_rgba(56,189,248,0.18)]"
                       : "bg-zinc-900/50 border-zinc-800/80 hover:bg-zinc-900 hover:border-zinc-700"
@@ -545,7 +554,7 @@ export function GarageDashboard({
             <button
               type="button"
               onClick={() => setSelectedView("fleet")}
-              className={`snap-start shrink-0 w-[190px] sm:w-auto text-left rounded-2xl p-3 border transition cursor-pointer flex flex-col justify-between ${
+              className={`snap-start shrink-0 w-[190px] sm:w-auto text-left rounded-2xl p-3 border transition-all duration-200 active:scale-[0.98] cursor-pointer flex flex-col justify-between ${
                 selectedView === "fleet"
                   ? "bg-zinc-900 border-sky-400/60 shadow-[0_0_0_1px_rgba(56,189,248,0.18)]"
                   : "bg-zinc-900/40 border-zinc-800/80 hover:bg-zinc-900 hover:border-zinc-700"
@@ -570,10 +579,14 @@ export function GarageDashboard({
           </div>
         </section>
 
-        {/* Active Car Hero & Compliance Cards */}
+        {/* Active Car Hero, Legal Docs, KPIs & History — smoothly animates on every car switch */}
+        <div key={String(selectedView)} className="space-y-5 sm:space-y-6">
         {selectedView !== "fleet" && activeCar && (
           <>
-            <section className="rounded-3xl bg-zinc-900/75 border border-zinc-800/90 overflow-hidden shadow-xl">
+            <section
+              className="anim-car-swap rounded-3xl bg-zinc-900/75 border border-zinc-800/90 overflow-hidden shadow-xl"
+              style={{ animationDelay: "0ms" }}
+            >
               <div
                 className="h-1 w-full"
                 style={{
@@ -740,7 +753,11 @@ export function GarageDashboard({
             </section>
 
             {/* Legal Documents: Crisp 2x2 grid on phone, 4-col on desktop */}
-            <section aria-label="Legal Documents & Expirations" className="space-y-3">
+            <section
+              aria-label="Legal Documents & Expirations"
+              className="anim-car-swap space-y-3"
+              style={{ animationDelay: "55ms" }}
+            >
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
                   Legal Documents
@@ -869,7 +886,10 @@ export function GarageDashboard({
         )}
 
         {/* Compact 2x2 / 4-col Spend & Maintenance KPI Strip */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        <section
+          className="anim-car-swap grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3"
+          style={{ animationDelay: "105ms" }}
+        >
           <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1.5">
               <span>Total Spend</span>
@@ -938,7 +958,8 @@ export function GarageDashboard({
         {/* Chronological Service & Document History */}
         <section
           ref={historyRef}
-          className="rounded-3xl bg-zinc-900/70 border border-zinc-800/90 p-4 sm:p-5 space-y-4 scroll-mt-20"
+          className="anim-car-swap rounded-3xl bg-zinc-900/70 border border-zinc-800/90 p-4 sm:p-5 space-y-4 scroll-mt-20"
+          style={{ animationDelay: "150ms" }}
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -1243,6 +1264,7 @@ export function GarageDashboard({
             </div>
           )}
         </section>
+        </div>
       </main>
 
       {/* Native-Style Mobile Bottom Navigation Dock */}
@@ -1313,12 +1335,12 @@ export function GarageDashboard({
       {/* Mobile Account Drawer */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:hidden"
+          className="anim-backdrop fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:hidden"
           onClick={(e) => {
             if (e.target === e.currentTarget) setMobileMenuOpen(false);
           }}
         >
-          <div className="w-full bg-zinc-900 border-t border-zinc-800 rounded-t-3xl p-5 space-y-4 safe-pb">
+          <div className="anim-sheet w-full bg-zinc-900 border-t border-zinc-800 rounded-t-3xl p-5 space-y-4 safe-pb">
             <div className="flex justify-center -mt-2 mb-1">
               <div className="h-1 w-10 rounded-full bg-zinc-700" />
             </div>
