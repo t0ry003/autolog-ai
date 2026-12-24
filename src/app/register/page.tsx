@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
-  Car,
   CheckCircle2,
   Loader2,
   Lock,
@@ -13,6 +12,7 @@ import {
   ShieldAlert,
   UserCheck,
 } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { createClient } from "@/lib/supabase/client";
 
 interface InviteStatus {
@@ -211,7 +211,7 @@ function RegisterFormContent() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="At least 6 characters"
-              className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-sky-400"
+              className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-sky-400"
             />
           </div>
         </div>
@@ -230,7 +230,7 @@ function RegisterFormContent() {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Repeat password"
-              className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-sky-400"
+              className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-sky-400"
             />
           </div>
         </div>
@@ -272,9 +272,7 @@ export default function RegisterPage() {
 
       <div className="mx-auto w-full max-w-md">
         <div className="flex items-center gap-3 mb-7">
-          <div className="h-11 w-11 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center shadow-lg">
-            <Car className="h-5 w-5 text-sky-400" />
-          </div>
+          <BrandLogo className="h-11 w-11 rounded-2xl shadow-lg shrink-0" />
           <div>
             <div className="flex items-center gap-2">
               <span className="text-lg font-semibold tracking-tight">

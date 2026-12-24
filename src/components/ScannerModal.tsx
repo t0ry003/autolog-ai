@@ -396,8 +396,11 @@ export function ScannerModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl bg-zinc-900 border border-zinc-800 rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800 shrink-0">
+      <div className="w-full max-w-3xl bg-zinc-900 border border-zinc-800 rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden safe-pb">
+        <div className="flex justify-center pt-2.5 sm:hidden shrink-0">
+          <div className="h-1 w-10 rounded-full bg-zinc-700" />
+        </div>
+        <div className="flex items-center justify-between px-5 py-3.5 sm:py-4 border-b border-zinc-800 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="h-8 w-8 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center">
               <Sparkles className="h-4 w-4 text-sky-400" />

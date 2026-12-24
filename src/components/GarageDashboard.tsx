@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -10,12 +10,15 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Clock,
   Copy,
   FileCheck2,
   FileText,
   Fuel,
   Gauge,
+  LayoutGrid,
   LogOut,
+  Menu,
   Plus,
   Search,
   Settings,
@@ -26,6 +29,7 @@ import {
   Users,
   Wallet,
   Wrench,
+  X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -38,9 +42,11 @@ import {
   formatKm,
   formatMoney,
 } from "@/lib/format";
+import { BrandLogo } from "@/components/BrandLogo";
 import { ScannerModal } from "@/components/ScannerModal";
 import { CarSettingsModal } from "@/components/CarSettingsModal";
 import {
+  AlertsCenterModal,
   BrowserNotificationPopup,
   BrowserPushHeaderButton,
   useBrowserNotifications,
@@ -75,6 +81,8 @@ export function GarageDashboard({
   serviceRecords,
 }: GarageDashboardProps) {
   const router = useRouter();
+  const historyRef = useRef<HTMLElement | null>(null);
+
   const initialDefaultCarId =
     currentMember.default_car_id &&
     cars.some((c) => c.id === currentMember.default_car_id)
@@ -93,6 +101,7 @@ export function GarageDashboard({
     open: boolean;
     tab: "car" | "family";
   }>({ open: false, tab: "car" });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<
     "all" | "service" | "compliance"
   >("all");
@@ -314,59 +323,73 @@ export function GarageDashboard({
     return alerts;
   }, [cars, complianceItems]);
 
-  const pushState = useBrowserNotifications(
-    currentMember.id,
-    useMemo(
-      () =>
-        urgentFleetAlerts.map((a) => ({
-          id: a.id,
-          carNickname: a.car.nickname,
-          title: a.title,
-          days: a.days,
-        })),
-      [urgentFleetAlerts]
-    )
+  const urgentAlertItems = useMemo(
+    () =>
+      urgentFleetAlerts.map((a) => ({
+        id: a.id,
+        carNickname: a.car.nickname,
+        title: a.title,
+        days: a.days,
+      })),
+    [urgentFleetAlerts]
   );
 
+  const pushState = useBrowserNotifications(currentMember.id, urgentAlertItems);
+
+  const extraComplianceItems = useMemo(
+    () =>
+      Array.from(activeComplianceByCar.values()).filter(
+        (i) => !CORE_COMPLIANCE_TYPES.includes(i.item_type as ComplianceType)
+      ),
+    [activeComplianceByCar]
+  );
+
+  function scrollToHistory() {
+    historyRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 pb-24">
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 pb-28 md:pb-16">
+      {/* Subtle Ambient Background */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10"
         style={{
           background:
-            "radial-gradient(720px 340px at 15% -5%, rgba(56,189,248,0.09), transparent 70%), radial-gradient(620px 320px at 88% 4%, rgba(52,211,153,0.07), transparent 70%)",
+            "radial-gradient(680px 300px at 15% -6%, rgba(56,189,248,0.08), transparent 70%), radial-gradient(560px 280px at 90% 2%, rgba(52,211,153,0.06), transparent 70%)",
         }}
       />
 
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="h-9 w-9 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center shrink-0">
-              <Car className="h-4 w-4 text-sky-400" />
-            </div>
+      {/* Minimal, Zero-Overlap Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-xl safe-pt">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
+          {/* Left: Brand */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <BrandLogo className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-xl shadow-sm" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-sm tracking-tight">
-                  Miracol AutoLog AI
+                <span className="font-semibold text-[15px] sm:text-sm tracking-tight text-zinc-100 truncate">
+                  Miracol AutoLog
                 </span>
                 <span className="hidden sm:inline-flex text-[11px] font-mono px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300">
                   {currentMember.display_name}
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400 truncate">{userEmail}</p>
+              <p className="hidden sm:block text-[11px] text-zinc-400 truncate">
+                {userEmail}
+              </p>
             </div>
           </div>
 
+          {/* Right: Clean Actions (Mobile shows ONLY Bell + Menu, zero crowding!) */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setScannerState({ open: true, mode: "scan" })}
-              className="h-9 px-3.5 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 shadow cursor-pointer"
+              className="hidden sm:inline-flex h-9 px-3.5 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold items-center gap-1.5 shadow-sm cursor-pointer transition"
             >
               <Sparkles className="h-3.5 w-3.5 text-sky-600" />
-              <span>Scan Receipt / RCA / ITP</span>
+              <span>Scan Document</span>
             </button>
 
             <BrowserPushHeaderButton state={pushState} />
@@ -374,64 +397,76 @@ export function GarageDashboard({
             <button
               type="button"
               onClick={() => setSettingsModal({ open: true, tab: "family" })}
-              title="Users & Email Alerts (Rareș · Claudiu · Mirela)"
-              className="h-9 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 inline-flex items-center gap-1.5 cursor-pointer"
+              title="Users & Alerts"
+              className="hidden sm:inline-flex h-9 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 hover:text-white items-center gap-1.5 cursor-pointer transition"
             >
               <Users className="h-3.5 w-3.5 text-sky-400" />
-              <span className="hidden md:inline">Users &amp; Alerts</span>
+              <span className="hidden md:inline">Users</span>
             </button>
 
-            <form action="/auth/signout" method="post">
+            <form action="/auth/signout" method="post" className="hidden sm:block">
               <button
                 type="submit"
                 title="Sign out"
-                className="h-9 w-9 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                aria-label="Sign out"
+                className="h-9 w-9 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer transition"
               >
                 <LogOut className="h-4 w-4" />
               </button>
             </form>
+
+            {/* Mobile account menu trigger */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Account menu"
+              className="sm:hidden h-9 w-9 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-300 cursor-pointer transition"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 space-y-6">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-4 sm:pt-6 space-y-5 sm:space-y-6">
+        {/* Stable, Always-Dismissible Notification / Install Banner */}
         <BrowserNotificationPopup state={pushState} />
 
+        {/* Upcoming Expirations Alert Strip */}
         {urgentFleetAlerts.length > 0 && (
-          <div className="rounded-2xl bg-amber-500/10 border border-amber-500/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-amber-200 uppercase tracking-wider">
-                  Upcoming Garage Expirations ({urgentFleetAlerts.length})
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {urgentFleetAlerts.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => setSelectedView(a.car.id)}
-                      className="text-xs px-2.5 py-1 rounded-lg bg-zinc-950/80 border border-amber-500/30 text-zinc-200 hover:border-amber-400 cursor-pointer"
-                    >
-                      <strong>{a.car.nickname}:</strong> {a.title} ·{" "}
-                      <span className="text-amber-300 font-mono">
-                        {a.days < 0
-                          ? `Expired ${Math.abs(a.days)}d ago`
-                          : a.days === 0
-                          ? "Today!"
-                          : `${a.days}d left`}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+          <div className="rounded-2xl bg-amber-500/8 border border-amber-500/25 p-3.5 sm:p-4 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+              <p className="text-[11px] font-mono font-semibold text-amber-200 uppercase tracking-wider">
+                Expiring Soon ({urgentFleetAlerts.length})
+              </p>
+            </div>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
+              {urgentFleetAlerts.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setSelectedView(a.car.id)}
+                  className="shrink-0 text-xs px-3 py-1.5 rounded-xl bg-zinc-950/90 border border-amber-500/25 text-zinc-200 hover:border-amber-400/60 cursor-pointer transition"
+                >
+                  <strong className="font-semibold">{a.car.nickname}</strong>:{" "}
+                  {a.title}{" "}
+                  <span className="text-amber-300 font-mono ml-1">
+                    {a.days < 0
+                      ? `${Math.abs(a.days)}d late`
+                      : a.days === 0
+                      ? "Today"
+                      : `${a.days}d`}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
         )}
 
-        {/* 3-Car Switcher with Car Avatars + All-Fleet Tab */}
-        <section aria-label="Family cars switcher">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {/* 3-Car Switcher: Horizontal snap carousel on phone, 4-col grid on desktop */}
+        <section aria-label="Garage vehicles" className="-mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible pb-1">
             {cars.map((c) => {
               const isSelected = selectedView === c.id;
               const isMyDefault = currentMember.default_car_id === c.id;
@@ -446,13 +481,13 @@ export function GarageDashboard({
                   key={c.id}
                   type="button"
                   onClick={() => setSelectedView(c.id)}
-                  className={`text-left rounded-2xl p-3 border transition cursor-pointer ${
+                  className={`snap-start shrink-0 w-[235px] sm:w-auto text-left rounded-2xl p-3 border transition cursor-pointer ${
                     isSelected
-                      ? "bg-zinc-900 border-sky-400/70 shadow-lg"
-                      : "bg-zinc-900/50 border-zinc-800/90 hover:bg-zinc-900 hover:border-zinc-700"
+                      ? "bg-zinc-900 border-sky-400/60 shadow-[0_0_0_1px_rgba(56,189,248,0.18)]"
+                      : "bg-zinc-900/50 border-zinc-800/80 hover:bg-zinc-900 hover:border-zinc-700"
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 mb-2">
+                  <div className="flex items-center gap-2.5 mb-2.5">
                     <div className="h-10 w-14 rounded-xl bg-zinc-950 border border-zinc-800 overflow-hidden flex items-center justify-center shrink-0">
                       {avatarUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -470,7 +505,7 @@ export function GarageDashboard({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="font-semibold text-sm truncate">
+                        <span className="font-semibold text-[13px] text-zinc-100 truncate">
                           {c.nickname}
                         </span>
                         <span
@@ -489,19 +524,19 @@ export function GarageDashboard({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-zinc-500">
-                    <span className="font-mono text-zinc-300">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-mono text-zinc-300 tabular-nums">
                       {formatKm(c.current_km)}
                     </span>
-                    {isMyDefault ? (
-                      <span className="text-[10px] font-mono text-sky-400 shrink-0">
-                        {currentMember.display_name} · Default
-                      </span>
-                    ) : ownerMember ? (
-                      <span className="text-[10px] font-mono text-zinc-400 shrink-0">
-                        {ownerMember.display_name}
-                      </span>
-                    ) : null}
+                    <span
+                      className={`text-[10px] font-mono ${
+                        isMyDefault ? "text-sky-400" : "text-zinc-500"
+                      }`}
+                    >
+                      {isMyDefault
+                        ? "Default"
+                        : ownerMember?.display_name ?? ""}
+                    </span>
                   </div>
                 </button>
               );
@@ -510,39 +545,51 @@ export function GarageDashboard({
             <button
               type="button"
               onClick={() => setSelectedView("fleet")}
-              className={`text-left rounded-2xl p-3.5 border transition cursor-pointer flex flex-col justify-between ${
+              className={`snap-start shrink-0 w-[190px] sm:w-auto text-left rounded-2xl p-3 border transition cursor-pointer flex flex-col justify-between ${
                 selectedView === "fleet"
-                  ? "bg-zinc-900 border-sky-400/70 shadow-lg"
-                  : "bg-zinc-900/40 border-zinc-800/90 hover:bg-zinc-900 hover:border-zinc-700"
+                  ? "bg-zinc-900 border-sky-400/60 shadow-[0_0_0_1px_rgba(56,189,248,0.18)]"
+                  : "bg-zinc-900/40 border-zinc-800/80 hover:bg-zinc-900 hover:border-zinc-700"
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-sm">All 3 Cars</span>
-                <Users className="h-4 w-4 text-sky-400" />
+                <span className="font-semibold text-[13px] text-zinc-100">
+                  All 3 Cars
+                </span>
+                <LayoutGrid className="h-4 w-4 text-sky-400" />
               </div>
-              <p className="text-xs text-zinc-400 my-1">
-                Combined 3-car history &amp; total costs
+              <p className="text-[11px] text-zinc-400 my-1.5 leading-snug">
+                Combined history &amp; spend
               </p>
-              <span className="text-[11px] font-mono text-zinc-500">
-                {serviceRecords.length + complianceItems.length} total records
+              <span className="text-[10px] font-mono text-zinc-500 tabular-nums">
+                {serviceRecords.length + complianceItems.length} entries
               </span>
             </button>
           </div>
         </section>
 
-        {/* Active Car Hero with Avatar Photo & Compliance Cards */}
+        {/* Active Car Hero & Compliance Cards */}
         {selectedView !== "fleet" && activeCar && (
           <>
-            <section className="rounded-2xl bg-zinc-900/80 border border-zinc-800/90 p-5">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center gap-4 min-w-0">
+            <section className="rounded-3xl bg-zinc-900/75 border border-zinc-800/90 overflow-hidden shadow-xl">
+              <div
+                className="h-1 w-full"
+                style={{
+                  background: `linear-gradient(90deg, ${
+                    activeCar.accent_color || "#38bdf8"
+                  }, transparent 75%)`,
+                }}
+              />
+
+              <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
+                  {/* Car Photo */}
                   <button
                     type="button"
                     onClick={() =>
                       setSettingsModal({ open: true, tab: "car" })
                     }
-                    title="Upload or change car photo"
-                    className="group relative h-20 w-28 sm:h-22 sm:w-32 rounded-2xl bg-zinc-950 border border-zinc-800 overflow-hidden flex items-center justify-center shrink-0 cursor-pointer"
+                    title="Change car photo"
+                    className="group relative h-40 w-full sm:h-24 sm:w-36 rounded-2xl bg-zinc-950 border border-zinc-800/90 overflow-hidden flex items-center justify-center shrink-0 cursor-pointer"
                   >
                     {carAvatarUrls[activeCar.id] ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -552,43 +599,44 @@ export function GarageDashboard({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="flex flex-col items-center gap-1 text-zinc-500">
+                      <div className="flex flex-col items-center gap-1.5 text-zinc-500">
                         <Car
-                          className="h-6 w-6"
+                          className="h-8 w-8 sm:h-6 sm:w-6"
                           style={{ color: activeCar.accent_color || "#38bdf8" }}
                         />
-                        <span className="text-[10px] font-mono">+ Photo</span>
+                        <span className="text-[11px] font-mono">+ Add Photo</span>
                       </div>
                     )}
-                    <span className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-[11px] font-medium text-white gap-1">
-                      <Camera className="h-3.5 w-3.5" /> Photo
+                    <span className="absolute bottom-2 right-2 sm:inset-0 sm:bottom-auto sm:right-auto bg-black/65 sm:bg-black/55 sm:opacity-0 sm:group-hover:opacity-100 transition px-2 py-1 sm:p-0 rounded-lg sm:rounded-none flex items-center justify-center text-[11px] font-medium text-white gap-1">
+                      <Camera className="h-3.5 w-3.5" />
+                      <span>Photo</span>
                     </span>
                   </button>
 
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="inline-flex items-center rounded-lg overflow-hidden border border-zinc-700 font-mono text-xs font-bold">
-                        <span className="bg-blue-700 text-white px-1.5 py-1 text-[10px]">
+                  {/* Car Identity */}
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center rounded-lg overflow-hidden border border-zinc-700/90 font-mono text-[11px] font-bold shadow-sm">
+                        <span className="bg-blue-700 text-white px-1.5 py-0.5 text-[10px]">
                           RO
                         </span>
-                        <span className="bg-zinc-950 text-zinc-100 px-2.5 py-1 tracking-wider">
+                        <span className="bg-zinc-950 text-zinc-100 px-2 py-0.5 tracking-wider">
                           {activeCar.license_plate || "SET-PLATE"}
                         </span>
                       </span>
-                      <h1 className="text-xl font-bold tracking-tight truncate">
+                      <h1 className="text-lg sm:text-xl font-bold tracking-tight text-zinc-100 truncate">
                         {activeCar.nickname}
-                        {activeCar.make &&
-                          activeCar.make !== "Configure Make" && (
-                            <span className="text-zinc-400 font-normal">
-                              {" "}
-                              · {activeCar.make} {activeCar.model}{" "}
-                              {activeCar.year ?? ""}
-                            </span>
-                          )}
                       </h1>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400">
+                    {activeCar.make && activeCar.make !== "Configure Make" && (
+                      <p className="text-xs text-zinc-400">
+                        {activeCar.make} {activeCar.model}{" "}
+                        {activeCar.year ? `· ${activeCar.year}` : ""}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-zinc-400">
                       {activeCar.vin ? (
                         <button
                           type="button"
@@ -597,63 +645,67 @@ export function GarageDashboard({
                             setCopiedVin(true);
                             setTimeout(() => setCopiedVin(false), 1800);
                           }}
-                          className="inline-flex items-center gap-1.5 font-mono text-zinc-300 hover:text-sky-300 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 font-mono text-[11px] px-2 py-0.5 rounded-lg bg-zinc-950/80 border border-zinc-800 text-zinc-300 hover:text-sky-300 hover:border-zinc-700 cursor-pointer transition"
                           title="Copy VIN"
                         >
-                          <span>VIN: {activeCar.vin}</span>
+                          <span className="truncate max-w-[180px] sm:max-w-none">
+                            {activeCar.vin}
+                          </span>
                           {copiedVin ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                            <Check className="h-3 w-3 text-emerald-400 shrink-0" />
                           ) : (
-                            <Copy className="h-3.5 w-3.5 text-zinc-500" />
+                            <Copy className="h-3 w-3 text-zinc-500 shrink-0" />
                           )}
                         </button>
                       ) : (
-                        <span className="text-amber-300/90">
-                          VIN not set yet (scan RCA/ITP or click Edit Car)
+                        <span className="text-[11px] text-amber-300/90">
+                          VIN not set yet
                         </span>
                       )}
 
-                      <span>·</span>
-                      <span className="capitalize inline-flex items-center gap-1">
-                        <Fuel className="h-3.5 w-3.5 text-zinc-500" />
+                      <span className="capitalize inline-flex items-center gap-1 text-[11px]">
+                        <Fuel className="h-3 w-3 text-zinc-500" />
                         {activeCar.fuel_type}
                       </span>
                       {activeCar.oil_spec && (
-                        <>
-                          <span>·</span>
-                          <span className="font-mono">
-                            Oil: {activeCar.oil_spec}
-                          </span>
-                        </>
+                        <span className="font-mono text-[11px]">
+                          Oil {activeCar.oil_spec}
+                        </span>
                       )}
                       {activeCar.tire_size && (
-                        <>
-                          <span>·</span>
-                          <span className="font-mono">
-                            Tires: {activeCar.tire_size}
-                          </span>
-                        </>
+                        <span className="font-mono text-[11px]">
+                          {activeCar.tire_size}
+                        </span>
                       )}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                {/* Car Controls */}
+                <div className="flex items-center gap-2 pt-3 border-t border-zinc-800/70 md:border-t-0 md:pt-0 shrink-0">
                   {editingKm ? (
-                    <div className="inline-flex items-center gap-1.5 bg-zinc-950 border border-zinc-700 rounded-xl p-1">
+                    <div className="inline-flex items-center gap-1.5 bg-zinc-950 border border-zinc-700 rounded-xl p-1 flex-1 md:flex-initial">
                       <input
                         type="number"
                         value={kmInput}
                         onChange={(e) => setKmInput(e.target.value)}
-                        className="w-28 bg-transparent px-2.5 py-1 text-xs font-mono focus:outline-none"
+                        className="w-28 bg-transparent px-2.5 py-1 text-base sm:text-xs font-mono focus:outline-none"
                         placeholder="km"
+                        autoFocus
                       />
                       <button
                         type="button"
                         onClick={saveQuickKm}
-                        className="px-2.5 py-1 rounded-lg bg-sky-500 text-zinc-950 text-xs font-semibold cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-sky-400 text-zinc-950 text-xs font-semibold cursor-pointer"
                       >
                         Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingKm(false)}
+                        className="p-1 text-zinc-500 hover:text-zinc-300 cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ) : (
@@ -663,7 +715,7 @@ export function GarageDashboard({
                         setKmInput(String(activeCar.current_km || 0));
                         setEditingKm(true);
                       }}
-                      className="h-9 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-mono inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-10 sm:h-9 px-3.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-mono tabular-nums inline-flex items-center justify-center gap-1.5 flex-1 md:flex-initial cursor-pointer transition"
                     >
                       <Gauge className="h-3.5 w-3.5 text-sky-400" />
                       <span>{formatKm(activeCar.current_km)}</span>
@@ -675,20 +727,20 @@ export function GarageDashboard({
                     onClick={() =>
                       setSettingsModal({ open: true, tab: "car" })
                     }
-                    className="h-9 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-10 sm:h-9 px-3.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium inline-flex items-center justify-center gap-1.5 flex-1 md:flex-initial cursor-pointer transition"
                   >
                     <Settings className="h-3.5 w-3.5 text-zinc-400" />
-                    <span>Edit Car &amp; Photo</span>
+                    <span>Edit Car</span>
                   </button>
                 </div>
               </div>
             </section>
 
-            {/* 4 Core Compliance Cards: ITP, RCA, Rovinieta, CASCO */}
-            <section aria-label="Compliance & Expirations" className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-mono uppercase tracking-wider text-zinc-400">
-                  Active Legal Documents &amp; Expirations (Romania)
+            {/* Legal Documents: Crisp 2x2 grid on phone, 4-col on desktop */}
+            <section aria-label="Legal Documents & Expirations" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                  Legal Documents
                 </h2>
                 <button
                   type="button"
@@ -698,13 +750,14 @@ export function GarageDashboard({
                       mode: "manual_compliance",
                     })
                   }
-                  className="text-xs text-sky-400 hover:text-sky-300 inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs text-sky-400 hover:text-sky-300 inline-flex items-center gap-1 cursor-pointer transition"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Add Extinguisher / Kit / Tax
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Kit / Tax</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
                 {CORE_COMPLIANCE_TYPES.map((typeKey) => {
                   const meta = COMPLIANCE_META[typeKey];
                   const activeItem = activeComplianceByCar.get(typeKey) ?? null;
@@ -716,53 +769,50 @@ export function GarageDashboard({
                   return (
                     <div
                       key={typeKey}
-                      className={`rounded-2xl bg-zinc-900/80 border ${tone.cardBorderClass} p-4 flex flex-col justify-between gap-3`}
+                      className={`rounded-2xl bg-zinc-900/75 border ${tone.cardBorderClass} p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition hover:bg-zinc-900`}
                     >
-                      <div>
-                        <div className="flex items-center justify-between gap-2 mb-2">
-                          <span className="text-sm font-semibold">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-sm font-semibold text-zinc-100">
                             {meta.shortLabel}
                           </span>
                           <span
-                            className={`text-[11px] font-mono px-2 py-0.5 rounded-full border ${tone.pillClass}`}
+                            className={`text-[10px] font-mono px-1.5 sm:px-2 py-0.5 rounded-full border whitespace-nowrap ${tone.pillClass}`}
                           >
-                            {tone.label}
+                            {days === null
+                              ? "Missing"
+                              : days < 0
+                              ? `${Math.abs(days)}d late`
+                              : days === 0
+                              ? "Today"
+                              : `${days}d`}
                           </span>
                         </div>
 
                         {activeItem ? (
-                          <div className="space-y-1 text-xs">
+                          <div className="space-y-0.5 text-[11px] sm:text-xs">
                             <p className="text-zinc-200 font-medium truncate">
                               {activeItem.provider || activeItem.title}
                             </p>
-                            <p className="text-zinc-400">
-                              Expires:{" "}
-                              <strong className="text-zinc-200 font-mono">
-                                {formatDateRo(activeItem.expires_at)}
-                              </strong>
+                            <p className="text-zinc-400 font-mono tabular-nums">
+                              {formatDateRo(activeItem.expires_at)}
                             </p>
-                            {activeItem.policy_or_series && (
-                              <p className="text-[11px] font-mono text-zinc-500 truncate">
-                                #{activeItem.policy_or_series}
-                              </p>
-                            )}
                           </div>
                         ) : (
-                          <p className="text-xs text-zinc-500">
-                            {meta.description}. Scan photo/PDF to extract &amp;
-                            track expiry.
+                          <p className="text-[11px] text-zinc-500 leading-snug">
+                            Scan to track expiry
                           </p>
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-zinc-800/80 text-xs">
-                        <span className="text-[11px] font-mono text-zinc-400">
+                      <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-zinc-800/80 text-[11px]">
+                        <span className="font-mono text-zinc-400 tabular-nums truncate">
                           {activeItem && activeItem.cost_amount > 0
                             ? formatMoney(
                                 activeItem.cost_amount,
                                 activeItem.currency
                               )
-                            : "Text-only"}
+                            : "—"}
                         </span>
 
                         <button
@@ -774,9 +824,9 @@ export function GarageDashboard({
                               presetCompliance: typeKey,
                             })
                           }
-                          className="text-sky-400 hover:text-sky-300 font-medium cursor-pointer"
+                          className="text-sky-400 hover:text-sky-300 font-medium shrink-0 cursor-pointer"
                         >
-                          {activeItem ? "Renew →" : "+ Scan"}
+                          {activeItem ? "Renew" : "+ Scan"}
                         </button>
                       </div>
                     </div>
@@ -784,144 +834,128 @@ export function GarageDashboard({
                 })}
               </div>
 
-              {Array.from(activeComplianceByCar.values()).filter(
-                (i) =>
-                  !CORE_COMPLIANCE_TYPES.includes(i.item_type as ComplianceType)
-              ).length > 0 && (
+              {extraComplianceItems.length > 0 && (
                 <div className="flex flex-wrap gap-2 pt-1">
-                  {Array.from(activeComplianceByCar.values())
-                    .filter(
-                      (i) =>
-                        !CORE_COMPLIANCE_TYPES.includes(
-                          i.item_type as ComplianceType
-                        )
-                    )
-                    .map((extra) => {
-                      const d = daysUntil(extra.expires_at);
-                      const t = expiryTone(d);
-                      const m =
-                        COMPLIANCE_META[extra.item_type as ComplianceType] ??
-                        COMPLIANCE_META.other;
-                      return (
-                        <div
-                          key={extra.id}
-                          className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-1.5 text-xs"
+                  {extraComplianceItems.map((extra) => {
+                    const d = daysUntil(extra.expires_at);
+                    const t = expiryTone(d);
+                    const m =
+                      COMPLIANCE_META[extra.item_type as ComplianceType] ??
+                      COMPLIANCE_META.other;
+                    return (
+                      <div
+                        key={extra.id}
+                        className="inline-flex items-center gap-2 rounded-xl bg-zinc-900/90 border border-zinc-800 px-3 py-1.5 text-xs"
+                      >
+                        <span className="font-medium">{m.shortLabel}</span>
+                        <span className="font-mono text-zinc-400">
+                          {formatDateRo(extra.expires_at)}
+                        </span>
+                        <span
+                          className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${t.pillClass}`}
                         >
-                          <span className="font-medium">{m.shortLabel}:</span>
-                          <span className="font-mono text-zinc-400">
-                            {formatDateRo(extra.expires_at)}
-                          </span>
-                          <span
-                            className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${t.pillClass}`}
-                          >
-                            {t.label}
-                          </span>
-                        </div>
-                      );
-                    })}
+                          {t.label}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </section>
           </>
         )}
 
-        {/* Cost & Maintenance Analytics Strip */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-2xl bg-zinc-900/70 border border-zinc-800/90 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
-              <span>Total Tracked Spend</span>
-              <Wallet className="h-4 w-4 text-sky-400" />
+        {/* Compact 2x2 / 4-col Spend & Maintenance KPI Strip */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1.5">
+              <span>Total Spend</span>
+              <Wallet className="h-3.5 w-3.5 text-sky-400" />
             </div>
-            <p className="text-lg font-bold font-mono">
+            <p className="text-base sm:text-lg font-bold font-mono tabular-nums text-zinc-100">
               {formatMoney(stats.totalRon, "RON")}
             </p>
             {stats.extraEur > 0 && (
-              <p className="text-[11px] font-mono text-zinc-400">
+              <p className="text-[11px] font-mono text-zinc-400 mt-0.5">
                 + {formatMoney(stats.extraEur, "EUR")}
               </p>
             )}
           </div>
 
-          <div className="rounded-2xl bg-zinc-900/70 border border-zinc-800/90 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
-              <span>Service &amp; Repairs</span>
-              <Wrench className="h-4 w-4 text-emerald-400" />
+          <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1.5">
+              <span>Service &amp; Parts</span>
+              <Wrench className="h-3.5 w-3.5 text-emerald-400" />
             </div>
-            <p className="text-lg font-bold font-mono">
+            <p className="text-base sm:text-lg font-bold font-mono tabular-nums text-zinc-100">
               {formatMoney(stats.serviceRon, "RON")}
             </p>
-            <p className="text-[11px] text-zinc-500">
-              Parts, oil, filters &amp; workshop labor
-            </p>
           </div>
 
-          <div className="rounded-2xl bg-zinc-900/70 border border-zinc-800/90 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
-              <span>RCA, ITP &amp; Taxes</span>
-              <ShieldCheck className="h-4 w-4 text-amber-400" />
+          <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1.5">
+              <span>RCA, ITP &amp; Tax</span>
+              <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
             </div>
-            <p className="text-lg font-bold font-mono">
+            <p className="text-base sm:text-lg font-bold font-mono tabular-nums text-zinc-100">
               {formatMoney(stats.complianceRon, "RON")}
             </p>
-            <p className="text-[11px] text-zinc-500">
-              Insurance policies, RAR &amp; Rovinietă
-            </p>
           </div>
 
-          <div className="rounded-2xl bg-zinc-900/70 border border-zinc-800/90 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
-              <span>Next Scheduled Revision</span>
-              <Calendar className="h-4 w-4 text-violet-400" />
+          <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1.5">
+              <span>Next Revision</span>
+              <Calendar className="h-3.5 w-3.5 text-violet-400" />
             </div>
             {selectedView !== "fleet" &&
             activeCar &&
             (stats.nextDueKm || stats.nextDueDate) ? (
               <div>
-                <p className="text-sm font-bold font-mono text-zinc-100">
+                <p className="text-sm sm:text-base font-bold font-mono tabular-nums text-zinc-100">
                   {stats.nextDueKm ? formatKm(stats.nextDueKm) : "—"}
                 </p>
-                <p className="text-[11px] text-zinc-400">
+                <p className="text-[11px] text-zinc-400 mt-0.5 truncate">
                   {stats.nextDueKm && activeCar.current_km
                     ? `${new Intl.NumberFormat("ro-RO").format(
                         stats.nextDueKm - activeCar.current_km
                       )} km left`
-                    : ""}{" "}
-                  {stats.nextDueDate
-                    ? `· ${formatDateRo(stats.nextDueDate)}`
+                    : stats.nextDueDate
+                    ? formatDateRo(stats.nextDueDate)
                     : ""}
                 </p>
               </div>
             ) : (
-              <p className="text-xs text-zinc-500 mt-1">
-                Scan a scheduled oil/filter invoice to auto-calculate next due
-                km &amp; date.
+              <p className="text-[11px] text-zinc-500 leading-snug">
+                Scan invoice to track
               </p>
             )}
           </div>
         </section>
 
-        {/* Full Chronological Service & Compliance History */}
-        <section className="rounded-2xl bg-zinc-900/75 border border-zinc-800/90 p-5 space-y-4">
+        {/* Chronological Service & Document History */}
+        <section
+          ref={historyRef}
+          className="rounded-3xl bg-zinc-900/70 border border-zinc-800/90 p-4 sm:p-5 space-y-4 scroll-mt-20"
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold">
+              <h2 className="text-base font-semibold text-zinc-100">
                 {selectedView === "fleet"
-                  ? "Complete 3-Car History"
-                  : `${activeCar?.nickname} — Service & Document History`}
+                  ? "All 3 Cars History"
+                  : `${activeCar?.nickname} History`}
               </h2>
               <p className="text-xs text-zinc-400">
-                Full chronological text log of invoices, replaced parts, mileage
-                &amp; renewed policies
+                Invoices, parts, mileage &amp; renewed documents
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() =>
                   setScannerState({ open: true, mode: "manual_service" })
                 }
-                className="h-8 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition flex-1 sm:flex-initial justify-center"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Log Service</span>
@@ -929,7 +963,7 @@ export function GarageDashboard({
               <button
                 type="button"
                 onClick={() => setScannerState({ open: true, mode: "scan" })}
-                className="h-8 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition flex-1 sm:flex-initial justify-center"
               >
                 <Camera className="h-3.5 w-3.5" />
                 <span>Scan Receipt</span>
@@ -938,21 +972,21 @@ export function GarageDashboard({
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2.5 justify-between">
-            <div className="inline-flex p-1 rounded-xl bg-zinc-950 border border-zinc-800 text-xs self-start">
+            <div className="inline-flex p-1 rounded-xl bg-zinc-950 border border-zinc-800 text-xs overflow-x-auto no-scrollbar">
               {(
                 [
-                  ["all", "All Entries"],
-                  ["service", "Service & Parts"],
-                  ["compliance", "ITP / RCA / Docs"],
+                  ["all", "All"],
+                  ["service", "Service"],
+                  ["compliance", "ITP / RCA"],
                 ] as const
               ).map(([key, label]) => (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setHistoryFilter(key)}
-                  className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-lg font-medium whitespace-nowrap cursor-pointer transition flex-1 sm:flex-initial ${
                     historyFilter === key
-                      ? "bg-zinc-800 text-white"
+                      ? "bg-zinc-800 text-white shadow-sm"
                       : "text-zinc-400 hover:text-zinc-200"
                   }`}
                 >
@@ -967,22 +1001,21 @@ export function GarageDashboard({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search oil, brakes, part, insurer…"
-                className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-8 pr-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
+                placeholder="Search oil, brakes, insurer…"
+                className="w-full h-9 rounded-xl bg-zinc-950 border border-zinc-800 pl-8 pr-3 text-base sm:text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-sky-400"
               />
             </div>
           </div>
 
           {timeline.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-zinc-800 py-12 px-4 text-center space-y-2">
-              <FileCheck2 className="h-8 w-8 text-zinc-600 mx-auto" />
+            <div className="rounded-2xl border border-dashed border-zinc-800 py-10 px-4 text-center space-y-2">
+              <FileCheck2 className="h-7 w-7 text-zinc-600 mx-auto" />
               <p className="text-sm font-medium text-zinc-300">
-                No history entries match yet
+                No entries yet
               </p>
-              <p className="text-xs text-zinc-500 max-w-md mx-auto">
-                Click &ldquo;Scan Receipt / RCA / ITP&rdquo; at the top to snap
-                a service invoice photo or insurance PDF — Gemini extracts all
-                text &amp; dates straight into your car&apos;s timeline.
+              <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+                Tap <strong>Scan</strong> to upload a receipt, ITP certificate,
+                or RCA policy — Gemini extracts all fields into your timeline.
               </p>
             </div>
           ) : (
@@ -1004,93 +1037,74 @@ export function GarageDashboard({
                   return (
                     <div
                       key={entryKey}
-                      className="rounded-xl bg-zinc-950/90 border border-zinc-800/90 p-4 space-y-3"
+                      className="rounded-2xl bg-zinc-950/90 border border-zinc-800/85 p-3.5 sm:p-4 space-y-3"
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             {selectedView === "fleet" && (
-                              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-200">
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-200">
                                 {entry.car.nickname}
                               </span>
                             )}
                             <span
-                              className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${cat.badgeClass}`}
+                              className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${cat.badgeClass}`}
                             >
                               {cat.label}
                             </span>
-                            <span className="text-sm font-semibold text-zinc-100">
-                              {s.title}
-                            </span>
                           </div>
-
-                          <div className="flex flex-wrap items-center gap-2.5 text-xs text-zinc-400">
+                          <p className="text-sm font-semibold text-zinc-100 leading-snug">
+                            {s.title}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-400">
                             <span className="font-mono">
                               {formatDateRo(s.service_date)}
                             </span>
                             {s.odometer_km > 0 && (
-                              <>
-                                <span>·</span>
-                                <span className="font-mono text-zinc-300">
-                                  {formatKm(s.odometer_km)}
-                                </span>
-                              </>
+                              <span className="font-mono text-zinc-300">
+                                · {formatKm(s.odometer_km)}
+                              </span>
                             )}
                             {s.workshop_name && (
-                              <>
-                                <span>·</span>
-                                <span>{s.workshop_name}</span>
-                              </>
-                            )}
-                            {s.invoice_number && (
-                              <>
-                                <span>·</span>
-                                <span className="font-mono text-[11px]">
-                                  #{s.invoice_number}
-                                </span>
-                              </>
+                              <span className="truncate">· {s.workshop_name}</span>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 self-end sm:self-center">
-                          <span className="text-sm font-bold font-mono text-zinc-100">
+                        <div className="text-right shrink-0 space-y-1.5">
+                          <p className="text-sm font-bold font-mono tabular-nums text-zinc-100">
                             {formatMoney(s.total_cost, s.currency)}
-                          </span>
-
-                          {hasDetails && (
+                          </p>
+                          <div className="flex items-center justify-end gap-1">
+                            {hasDetails && (
+                              <button
+                                type="button"
+                                onClick={() => toggleExpanded(entryKey)}
+                                className="h-7 px-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <FileText className="h-3 w-3 text-sky-400" />
+                                <span>{items.length || "Text"}</span>
+                                {expanded ? (
+                                  <ChevronUp className="h-3 w-3" />
+                                ) : (
+                                  <ChevronDown className="h-3 w-3" />
+                                )}
+                              </button>
+                            )}
                             <button
                               type="button"
-                              onClick={() => toggleExpanded(entryKey)}
-                              className="h-8 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
+                              onClick={() => deleteRecord("service", s.id)}
+                              className="h-7 w-7 rounded-lg hover:bg-zinc-900 flex items-center justify-center text-zinc-500 hover:text-red-400 cursor-pointer"
+                              title="Delete record"
                             >
-                              <FileText className="h-3.5 w-3.5 text-sky-400" />
-                              <span>
-                                {items.length > 0
-                                  ? `${items.length} items`
-                                  : "Text"}
-                              </span>
-                              {expanded ? (
-                                <ChevronUp className="h-3.5 w-3.5" />
-                              ) : (
-                                <ChevronDown className="h-3.5 w-3.5" />
-                              )}
+                              <Trash2 className="h-3.5 w-3.5" />
                             </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => deleteRecord("service", s.id)}
-                            className="h-8 w-8 rounded-lg hover:bg-zinc-900 flex items-center justify-center text-zinc-500 hover:text-red-400 cursor-pointer"
-                            title="Delete record"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          </div>
                         </div>
                       </div>
 
                       {s.notes && (
-                        <p className="text-xs text-zinc-400 bg-zinc-900/70 rounded-lg px-3 py-2 border border-zinc-800/70">
+                        <p className="text-xs text-zinc-400 bg-zinc-900/70 rounded-xl px-3 py-2 border border-zinc-800/70">
                           {s.notes}
                         </p>
                       )}
@@ -1098,48 +1112,31 @@ export function GarageDashboard({
                       {expanded && (
                         <div className="space-y-2.5">
                           {items.length > 0 && (
-                            <div className="rounded-xl bg-zinc-900/80 border border-zinc-800 overflow-hidden">
-                              <table className="w-full text-xs">
-                                <thead>
-                                  <tr className="border-b border-zinc-800 text-zinc-400 text-left">
-                                    <th className="py-2 px-3">
-                                      Part / Operation
-                                    </th>
-                                    <th className="py-2 px-3">Category</th>
-                                    <th className="py-2 px-3 text-right">
-                                      Amount
-                                    </th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {items.map((it, idx) => (
-                                    <tr
-                                      key={idx}
-                                      className="border-b border-zinc-800/60 last:border-none"
-                                    >
-                                      <td className="py-2 px-3 text-zinc-200">
-                                        {it.name}
-                                        {it.part_code ? (
-                                          <span className="ml-2 font-mono text-[11px] text-zinc-500">
-                                            [{it.part_code}]
-                                          </span>
-                                        ) : null}
-                                      </td>
-                                      <td className="py-2 px-3 capitalize text-zinc-400">
-                                        {it.category || "part"}
-                                      </td>
-                                      <td className="py-2 px-3 text-right font-mono text-zinc-200">
-                                        {formatMoney(it.total ?? 0, s.currency)}
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
+                            <div className="rounded-xl bg-zinc-900/80 border border-zinc-800 divide-y divide-zinc-800/60">
+                              {items.map((it, idx) => (
+                                <div
+                                  key={idx}
+                                  className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="text-zinc-200 truncate">
+                                      {it.name}
+                                    </p>
+                                    <p className="text-[10px] text-zinc-500 capitalize font-mono">
+                                      {it.category || "part"}
+                                      {it.part_code ? ` · ${it.part_code}` : ""}
+                                    </p>
+                                  </div>
+                                  <span className="font-mono text-zinc-200 tabular-nums shrink-0">
+                                    {formatMoney(it.total ?? 0, s.currency)}
+                                  </span>
+                                </div>
+                              ))}
                             </div>
                           )}
 
                           {s.extracted_text && (
-                            <pre className="whitespace-pre-wrap text-[11px] font-mono text-zinc-300 bg-zinc-900/80 border border-zinc-800 rounded-xl p-3">
+                            <pre className="whitespace-pre-wrap text-[11px] font-mono text-zinc-300 bg-zinc-900/80 border border-zinc-800 rounded-xl p-3 overflow-x-auto">
                               {s.extracted_text}
                             </pre>
                           )}
@@ -1161,27 +1158,24 @@ export function GarageDashboard({
                 return (
                   <div
                     key={entryKey}
-                    className="rounded-xl bg-zinc-950/90 border border-zinc-800/90 p-4 space-y-2.5"
+                    className="rounded-2xl bg-zinc-950/90 border border-zinc-800/85 p-3.5 sm:p-4 space-y-2.5"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {selectedView === "fleet" && (
-                            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-200">
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-200">
                               {entry.car.nickname}
                             </span>
                           )}
-                          <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200">
+                          <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200">
                             {meta.shortLabel}
-                          </span>
-                          <span className="text-sm font-semibold text-zinc-100">
-                            {c.title}
                           </span>
                           {c.is_active ? (
                             <span
                               className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${tone.pillClass}`}
                             >
-                              Active · {tone.label}
+                              {tone.label}
                             </span>
                           ) : (
                             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-zinc-900 text-zinc-500 border border-zinc-800">
@@ -1189,65 +1183,54 @@ export function GarageDashboard({
                             </span>
                           )}
                         </div>
-
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                          <span>
-                            Expires:{" "}
-                            <strong className="font-mono text-zinc-300">
-                              {formatDateRo(c.expires_at)}
-                            </strong>
-                          </span>
-                          {c.provider && (
-                            <>
-                              <span>·</span>
-                              <span>{c.provider}</span>
-                            </>
-                          )}
-                          {c.policy_or_series && (
-                            <>
-                              <span>·</span>
-                              <span className="font-mono text-[11px]">
-                                #{c.policy_or_series}
-                              </span>
-                            </>
-                          )}
-                        </div>
+                        <p className="text-sm font-semibold text-zinc-100 leading-snug">
+                          {c.title}
+                        </p>
+                        <p className="text-[11px] text-zinc-400">
+                          Exp:{" "}
+                          <strong className="font-mono text-zinc-300">
+                            {formatDateRo(c.expires_at)}
+                          </strong>
+                          {c.provider ? ` · ${c.provider}` : ""}
+                        </p>
                       </div>
 
-                      <div className="flex items-center gap-2 self-end sm:self-center">
+                      <div className="text-right shrink-0 space-y-1.5">
                         {c.cost_amount > 0 && (
-                          <span className="text-sm font-bold font-mono text-zinc-100">
+                          <p className="text-sm font-bold font-mono tabular-nums text-zinc-100">
                             {formatMoney(c.cost_amount, c.currency)}
-                          </span>
+                          </p>
                         )}
-                        {c.extracted_text && (
+                        <div className="flex items-center justify-end gap-1">
+                          {c.extracted_text && (
+                            <button
+                              type="button"
+                              onClick={() => toggleExpanded(entryKey)}
+                              className="h-7 px-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-sky-400 inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <FileText className="h-3 w-3" />
+                              <span>Text</span>
+                              {expanded ? (
+                                <ChevronUp className="h-3 w-3" />
+                              ) : (
+                                <ChevronDown className="h-3 w-3" />
+                              )}
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => toggleExpanded(entryKey)}
-                            className="h-8 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-sky-400 inline-flex items-center gap-1 cursor-pointer"
+                            onClick={() => deleteRecord("compliance", c.id)}
+                            className="h-7 w-7 rounded-lg hover:bg-zinc-900 flex items-center justify-center text-zinc-500 hover:text-red-400 cursor-pointer"
+                            title="Delete record"
                           >
-                            <FileText className="h-3.5 w-3.5" />
-                            <span>Extracted Text</span>
-                            {expanded ? (
-                              <ChevronUp className="h-3.5 w-3.5" />
-                            ) : (
-                              <ChevronDown className="h-3.5 w-3.5" />
-                            )}
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => deleteRecord("compliance", c.id)}
-                          className="h-8 w-8 rounded-lg hover:bg-zinc-900 flex items-center justify-center text-zinc-500 hover:text-red-400 cursor-pointer"
-                          title="Delete record"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        </div>
                       </div>
                     </div>
 
                     {expanded && c.extracted_text && (
-                      <pre className="whitespace-pre-wrap text-[11px] font-mono text-zinc-300 bg-zinc-900/80 border border-zinc-800 rounded-xl p-3">
+                      <pre className="whitespace-pre-wrap text-[11px] font-mono text-zinc-300 bg-zinc-900/80 border border-zinc-800 rounded-xl p-3 overflow-x-auto">
                         {c.extracted_text}
                       </pre>
                     )}
@@ -1259,14 +1242,145 @@ export function GarageDashboard({
         </section>
       </main>
 
-      <button
-        type="button"
-        onClick={() => setScannerState({ open: true, mode: "scan" })}
-        className="sm:hidden fixed bottom-5 right-5 z-40 h-13 px-4 rounded-2xl bg-sky-400 text-zinc-950 font-semibold text-xs shadow-2xl inline-flex items-center gap-2 cursor-pointer"
+      {/* Native-Style Mobile Bottom Navigation Dock */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-zinc-800/90 bg-zinc-950/90 backdrop-blur-xl safe-pb"
       >
-        <Camera className="h-4 w-4" />
-        <span>Scan Receipt / RCA</span>
-      </button>
+        <div className="grid grid-cols-5 items-center h-15 px-1">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedView(initialDefaultCarId);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className={`flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium cursor-pointer ${
+              selectedView !== "fleet" ? "text-sky-400" : "text-zinc-500"
+            }`}
+          >
+            <Car className="h-5 w-5" />
+            <span>Garage</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={scrollToHistory}
+            className="flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer"
+          >
+            <Clock className="h-5 w-5" />
+            <span>History</span>
+          </button>
+
+          <div className="flex items-center justify-center">
+            <button
+              type="button"
+              onClick={() => setScannerState({ open: true, mode: "scan" })}
+              aria-label="Scan Receipt or Document"
+              className="-mt-5 h-13 w-13 rounded-2xl bg-sky-400 hover:bg-sky-300 text-zinc-950 shadow-lg shadow-sky-500/25 border-4 border-zinc-950 flex items-center justify-center cursor-pointer active:scale-95 transition"
+            >
+              <Camera className="h-5 w-5" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedView("fleet");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className={`flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium cursor-pointer ${
+              selectedView === "fleet" ? "text-sky-400" : "text-zinc-500"
+            }`}
+          >
+            <LayoutGrid className="h-5 w-5" />
+            <span>Fleet</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSettingsModal({ open: true, tab: "car" })}
+            className="flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer"
+          >
+            <Settings className="h-5 w-5" />
+            <span>Settings</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Mobile Account Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:hidden"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileMenuOpen(false);
+          }}
+        >
+          <div className="w-full bg-zinc-900 border-t border-zinc-800 rounded-t-3xl p-5 space-y-4 safe-pb">
+            <div className="flex justify-center -mt-2 mb-1">
+              <div className="h-1 w-10 rounded-full bg-zinc-700" />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3 min-w-0">
+                <BrandLogo className="h-10 w-10 rounded-xl shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-zinc-100 truncate">
+                    {currentMember.display_name}
+                  </p>
+                  <p className="text-xs text-zinc-400 truncate">{userEmail}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="h-8 w-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  pushState.clearFeedback();
+                  pushState.setSheetOpen(true);
+                }}
+                className="w-full h-11 px-4 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-sm font-medium text-zinc-200 flex items-center gap-3 cursor-pointer"
+              >
+                <Sparkles className="h-4 w-4 text-sky-400" />
+                <span>Alerts &amp; App Install</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setSettingsModal({ open: true, tab: "family" });
+                }}
+                className="w-full h-11 px-4 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-sm font-medium text-zinc-200 flex items-center gap-3 cursor-pointer"
+              >
+                <Users className="h-4 w-4 text-sky-400" />
+                <span>Users &amp; Email Digests</span>
+              </button>
+
+              <form action="/auth/signout" method="post">
+                <button
+                  type="submit"
+                  className="w-full h-11 px-4 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-sm font-medium text-red-300 flex items-center gap-3 cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Sign Out</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Alerts & App Install Sheet */}
+      <AlertsCenterModal state={pushState} />
 
       {scannerState.open && activeCar && (
         <ScannerModal

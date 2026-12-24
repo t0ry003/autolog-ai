@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Car, Lock, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Lock, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -48,9 +49,7 @@ export default function LoginPage() {
 
       <div className="mx-auto w-full max-w-md">
         <div className="flex items-center gap-3 mb-7">
-          <div className="h-11 w-11 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center shadow-lg">
-            <Car className="h-5 w-5 text-sky-400" />
-          </div>
+          <BrandLogo className="h-11 w-11 rounded-2xl shadow-lg shrink-0" />
           <div>
             <div className="flex items-center gap-2">
               <span className="text-lg font-semibold tracking-tight">
@@ -90,7 +89,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@email.com"
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-sky-400"
+                  className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-sky-400"
                 />
               </div>
             </div>
@@ -109,7 +108,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-sky-400"
+                  className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-sky-400"
                 />
               </div>
             </div>
