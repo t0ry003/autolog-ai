@@ -9,7 +9,8 @@ import { sendPushToSubscriptions } from "@/lib/webpush";
 import type { ComplianceType, Database } from "@/types/database";
 
 const MILESTONES = [30, 14, 7, 1, 0] as const;
-const DEFAULT_APP_ORIGIN = "https://autolog-ai.vercel.app";
+const DEFAULT_APP_ORIGIN =
+  process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
 
 export interface AlertCandidate {
   targetKind: "compliance" | "service";
@@ -147,7 +148,7 @@ export async function runExpirationNotifications(opts: {
 
   const rawGmailPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
   const gmailUser =
-    process.env.GMAIL_USER?.trim() || "rarescolteanu@gmail.com";
+    process.env.GMAIL_USER?.trim() || "";
   const useGmailSmtp = Boolean(rawGmailPass);
 
   const resendKey = process.env.RESEND_API_KEY?.trim();

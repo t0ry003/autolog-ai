@@ -98,7 +98,7 @@ const EXTRACTION_SCHEMA: Schema = {
     match_reason: {
       type: Type.STRING,
       description:
-        "Short explanation of how the car was matched (e.g., 'Matched VIN ...' or 'Matched plate AG-30-UAU').",
+        "Short explanation of how the car was matched (e.g., 'Matched VIN ...' or 'Matched plate B-123-ABC').",
     },
     detected_vin: {
       type: Type.STRING,
@@ -108,7 +108,7 @@ const EXTRACTION_SCHEMA: Schema = {
     detected_plate: {
       type: Type.STRING,
       description:
-        "Romanian or EU registration plate (Nr. inmatriculare, e.g. AG-30-UAU) if visible, else empty string.",
+        "Romanian or EU registration plate (Nr. inmatriculare, e.g. B-123-ABC) if visible, else empty string.",
     },
     detected_make_model: {
       type: Type.STRING,
@@ -444,7 +444,7 @@ Analyze the uploaded photo or PDF (Romanian factura/deviz service auto, bon fisc
 Rules:
 1. Extract dates strictly as YYYY-MM-DD (Romanian documents use DD.MM.YYYY or DD/MM/YYYY — convert 28.12.2026 to 2026-12-28!).
 2. Convert Romanian currency labels ('lei', 'LEI', 'RON') to 'RON'. Use the total WITH VAT ('Total de plata cu TVA' / 'Prima totala').
-3. Extract exact 17-char VIN ('Serie sasiu' / 'Nr. identificare') and Romanian license plate ('Nr. inmatriculare', e.g. 'AG 30 UAU' -> 'AG-30-UAU').
+3. Extract exact 17-char VIN ('Serie sasiu' / 'Nr. identificare') and Romanian license plate ('Nr. inmatriculare', e.g. 'B 123 ABC' -> 'B-123-ABC').
 4. Match against this 3-car garage list if VIN, license plate, or make/model corresponds:
 ${JSON.stringify(garageSummary, null, 2)}
 5. Because we do NOT store the raw image/PDF file, populate extracted_text with a comprehensive, clean text transcript of all key details from the document (issuer, policy/invoice numbers, dates, coverages, inspector station, parts/codes, labor, and totals).`;

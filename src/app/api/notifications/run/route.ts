@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
       process.env.NEXT_PUBLIC_APP_URL?.trim() ||
       (request.nextUrl.origin.includes("localhost")
         ? request.nextUrl.origin
-        : "https://autolog-ai.vercel.app");
+        : process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000");
 
     const result = await runExpirationNotifications({
       supabase,

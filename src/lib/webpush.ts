@@ -22,7 +22,9 @@ function ensureVapidConfigured(): boolean {
   if (!publicKey || !privateKey) return false;
 
   const contactEmail =
-    process.env.GMAIL_USER?.trim() || "rarescolteanu@gmail.com";
+    process.env.VAPID_CONTACT_EMAIL?.trim() ||
+    process.env.GMAIL_USER?.trim() ||
+    "admin@example.com";
   setVapidDetails(`mailto:${contactEmail}`, publicKey, privateKey);
   vapidConfigured = true;
   return true;
