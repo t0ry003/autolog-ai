@@ -561,7 +561,10 @@ export function GarageDashboard({
                 Combined history &amp; spend
               </p>
               <span className="text-[10px] font-mono text-zinc-500 tabular-nums">
-                {serviceRecords.length + complianceItems.length} entries
+                {serviceRecords.length + complianceItems.length}{" "}
+                {serviceRecords.length + complianceItems.length === 1
+                  ? "entry"
+                  : "entries"}
               </span>
             </button>
           </div>
@@ -1333,6 +1336,7 @@ export function GarageDashboard({
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close"
                 className="h-8 w-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 cursor-pointer"
               >
                 <X className="h-4 w-4" />

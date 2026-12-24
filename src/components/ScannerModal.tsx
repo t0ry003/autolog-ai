@@ -434,6 +434,7 @@ export function ScannerModal({
             <button
               type="button"
               onClick={onClose}
+              aria-label="Close"
               className="h-8 w-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer"
             >
               <X className="h-4 w-4" />

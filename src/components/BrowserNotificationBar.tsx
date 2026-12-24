@@ -640,6 +640,15 @@ export function AlertsCenterModal({
     sendTestPush,
   } = state;
 
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSheetOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheetOpen, setSheetOpen]);
+
   if (!sheetOpen) return null;
 
   return (
@@ -671,6 +680,7 @@ export function AlertsCenterModal({
           <button
             type="button"
             onClick={() => setSheetOpen(false)}
+            aria-label="Close"
             className="h-8 w-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -796,7 +806,7 @@ export function AlertsCenterModal({
               </button>
             ) : (
               <p className="text-xs text-zinc-400">
-                Open your browser menu (&vellip;) and select{" "}
+                Open your browser menu (⋮) and select{" "}
                 <strong className="text-zinc-200">Install app</strong> or{" "}
                 <strong className="text-zinc-200">Add to Home screen</strong>.
               </p>
