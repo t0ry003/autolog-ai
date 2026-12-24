@@ -26,7 +26,9 @@ const ALLOWED_FREE_MODELS = [
 ] as const;
 const FREE_DAILY_SCAN_LIMIT = 15;
 const FREE_MONTHLY_SCAN_LIMIT = 150;
-const MAX_BASE64_LENGTH = 7_000_000; // ~5 MB binary cap
+const MAX_BASE64_LENGTH = 7_000_000; // ~5 MB single-file cap
+const MAX_TOTAL_BASE64_LENGTH = 10_500_000; // ~7.8 MB combined cap across up to 5 pages
+const MAX_SCAN_PAGES = 5;
 
 function startOfUtcDayIso(): string {
   const now = new Date();
@@ -537,21 +539,41 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       base64Data?: string;
       mimeType?: string;
+      pages?: Array<{ base64Data?: string; mimeType?: string }>;
       selectedCarId?: number | null;
     };
 
-    if (!body.base64Data || !body.mimeType) {
+    const incomingPages = Array.isArray(body.pages) && body.pages.length > 0
+      ? body.pages
+          .filter((p) => p?.base64Data && p?.mimeType)
+          .slice(0, MAX_SCAN_PAGES)
+          .map((p) => ({
+            base64Data: String(p.base64Data),
+            mimeType: String(p.mimeType),
+          }))
+      : body.base64Data && body.mimeType
+      ? [{ base64Data: body.base64Data, mimeType: body.mimeType }]
+      : [];
+
+    if (incomingPages.length === 0) {
       return NextResponse.json(
-        { error: "Missing base64Data or mimeType" },
+        { error: "Please attach at least one photo or PDF page to scan." },
         { status: 400 }
       );
     }
 
-    if (body.base64Data.length > MAX_BASE64_LENGTH) {
+    const totalBase64Length = incomingPages.reduce(
+      (sum, p) => sum + p.base64Data.length,
+      0
+    );
+    if (
+      incomingPages.some((p) => p.base64Data.length > MAX_BASE64_LENGTH) ||
+      totalBase64Length > MAX_TOTAL_BASE64_LENGTH
+    ) {
       return NextResponse.json(
         {
           error:
-            "Document exceeds the 5 MB free-tier scan limit. Please take a photo or upload a smaller PDF.",
+            "Attached pages exceed the free-tier size limit. Try fewer pages or clearer phone photos instead of huge PDFs.",
         },
         { status: 413 }
       );
@@ -619,21 +641,34 @@ export async function POST(request: Request) {
 
     const ai = new GoogleGenAI({ apiKey });
 
+    const isMultiPage = incomingPages.length > 1;
     const systemInstruction = `You are an expert Romanian & European automotive document extractor for Miracol AutoLog AI (3 cars managed by Rareș, Claudiu, and Mirela).
-Analyze the uploaded photo or PDF (Romanian factura/deviz service auto, bon fiscal, polita asigurare RCA, CASCO, certificat ITP / anexa RAR, Rovinieta CNAIR, talon / certificat de inmatriculare).
+Analyze the uploaded ${
+      isMultiPage
+        ? `${incomingPages.length} consecutive pages of ONE single document`
+        : "photo or PDF"
+    } (Romanian factura/deviz service auto, bon fiscal, polita asigurare RCA, CASCO, certificat ITP / anexa RAR, Rovinieta CNAIR, talon / certificat de inmatriculare).
 Rules:
 1. Extract dates strictly as YYYY-MM-DD (Romanian documents use DD.MM.YYYY or DD/MM/YYYY — convert 28.12.2026 to 2026-12-28!).
-2. Convert Romanian currency labels ('lei', 'LEI', 'RON') to 'RON'. Use the total WITH VAT ('Total de plata cu TVA' / 'Prima totala').
+2. Convert Romanian currency labels ('lei', 'LEI', 'RON') to 'RON'. Use the final grand total WITH VAT ('Total de plata cu TVA' / 'Prima totala') across all pages — do NOT double-count subtotals carried across page breaks.
 3. Extract exact 17-char VIN ('Serie sasiu' / 'Nr. identificare') and Romanian license plate ('Nr. inmatriculare', e.g. 'B 123 ABC' -> 'B-123-ABC').
-4. Match against this 3-car garage list if VIN, license plate, or make/model corresponds:
+4. Combine ALL line items (parts, fluids, labor) from every page into one unified line_items array without duplicating repeated page headers.
+5. Match against this 3-car garage list if VIN, license plate, or make/model corresponds:
 ${JSON.stringify(garageSummary, null, 2)}
-5. Because we do NOT store the raw image/PDF file, populate extracted_text with a comprehensive, clean text transcript of all key details from the document (issuer, policy/invoice numbers, dates, coverages, inspector station, parts/codes, labor, and totals).`;
+6. Because we do NOT store the raw image/PDF files, populate extracted_text with a comprehensive, clean text transcript combining all key details from every page (issuer, policy/invoice numbers, dates, coverages, inspector station, parts/codes, labor, and grand total).`;
 
     let rawText: string | undefined;
     let usedModel: string = ALLOWED_FREE_MODELS[0];
     let promptTokens = 0;
     let outputTokens = 0;
     let lastError: unknown;
+
+    const pageParts = incomingPages.map((page) => ({
+      inlineData: {
+        mimeType: page.mimeType,
+        data: page.base64Data,
+      },
+    }));
 
     for (const modelName of candidateModels) {
       // Retry each free model once on transient 503/429/timeout spikes before falling back
@@ -646,14 +681,11 @@ ${JSON.stringify(garageSummary, null, 2)}
                 {
                   role: "user",
                   parts: [
+                    ...pageParts,
                     {
-                      inlineData: {
-                        mimeType: body.mimeType,
-                        data: body.base64Data,
-                      },
-                    },
-                    {
-                      text: "Extract all structured vehicle, compliance expiration, service invoice fields, and a full text summary from this document.",
+                      text: isMultiPage
+                        ? `These ${incomingPages.length} attachments are pages of ONE single automotive document. Combine all information, line items, dates, and final total into one single structured JSON object.`
+                        : "Extract all structured vehicle, compliance expiration, service invoice fields, and a full text summary from this document.",
                     },
                   ],
                 },
@@ -661,13 +693,13 @@ ${JSON.stringify(garageSummary, null, 2)}
               config: {
                 systemInstruction,
                 temperature: 0.1,
-                maxOutputTokens: 1536,
+                maxOutputTokens: isMultiPage ? 2560 : 1536,
                 thinkingConfig: { thinkingBudget: 0 },
                 responseMimeType: "application/json",
                 responseSchema: EXTRACTION_SCHEMA,
               },
             }),
-            22_000
+            isMultiPage ? 30_000 : 22_000
           );
           if (response.text) {
             rawText = response.text;

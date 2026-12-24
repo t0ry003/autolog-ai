@@ -137,6 +137,16 @@ async function fileToNormalizedPayload(
   };
 }
 
+const MAX_SCAN_PAGES = 5;
+
+interface ScannedPageItem {
+  id: string;
+  fileName: string;
+  base64Data: string;
+  mimeType: string;
+  previewUrl: string | null;
+}
+
 export function ScannerModal({
   cars,
   initialCarId,
@@ -155,20 +165,13 @@ export function ScannerModal({
       presetComplianceType
     )
   );
-  const [localPreview, setLocalPreview] = useState<{
-    fileName: string;
-    previewUrl: string | null;
-  } | null>(null);
+  const [queuedPages, setQueuedPages] = useState<ScannedPageItem[]>([]);
+  const [preparingPages, setPreparingPages] = useState(false);
   const [syncCarIdentity, setSyncCarIdentity] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(false);
-  const lastPayloadRef = useRef<{
-    base64Data: string;
-    mimeType: string;
-    fileName: string;
-    previewUrl: string | null;
-  } | null>(null);
+  const lastPagesRef = useRef<ScannedPageItem[]>([]);
   const [quota, setQuota] = useState<{
     dailyUsed: number;
     dailyLimit: number;
@@ -196,28 +199,22 @@ export function ScannerModal({
     };
   }, []);
 
-  async function runExtraction(payloadData: {
-    base64Data: string;
-    mimeType: string;
-    fileName: string;
-    previewUrl: string | null;
-  }) {
+  async function runExtraction(pagesToScan: ScannedPageItem[]) {
+    if (pagesToScan.length === 0) return;
     setErrorMsg(null);
     setCanRetry(false);
     setStep("extracting");
-    lastPayloadRef.current = payloadData;
-    setLocalPreview({
-      fileName: payloadData.fileName,
-      previewUrl: payloadData.previewUrl,
-    });
+    lastPagesRef.current = pagesToScan;
 
     try {
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          base64Data: payloadData.base64Data,
-          mimeType: payloadData.mimeType,
+          pages: pagesToScan.map((p) => ({
+            base64Data: p.base64Data,
+            mimeType: p.mimeType,
+          })),
           selectedCarId: initialCarId,
         }),
       });
@@ -262,27 +259,54 @@ export function ScannerModal({
     }
   }
 
-  async function handleFileSelected(file: File) {
+  async function handleFilesAdded(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
     setErrorMsg(null);
     setCanRetry(false);
-    setStep("extracting");
 
+    const remainingSlots = MAX_SCAN_PAGES - queuedPages.length;
+    if (remainingSlots <= 0) {
+      setErrorMsg(`You can attach up to ${MAX_SCAN_PAGES} pages per document scan.`);
+      return;
+    }
+
+    setPreparingPages(true);
     try {
-      const { base64Data, mimeType, previewUrl } =
-        await fileToNormalizedPayload(file);
-      await runExtraction({
-        base64Data,
-        mimeType,
-        fileName: file.name,
-        previewUrl,
+      const incoming = Array.from(fileList).slice(0, remainingSlots);
+      const added: ScannedPageItem[] = [];
+      for (const file of incoming) {
+        const { base64Data, mimeType, previewUrl } =
+          await fileToNormalizedPayload(file);
+        added.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          fileName: file.name,
+          base64Data,
+          mimeType,
+          previewUrl,
+        });
+      }
+      setQueuedPages((prev) => {
+        const next = [...prev, ...added].slice(0, MAX_SCAN_PAGES);
+        lastPagesRef.current = next;
+        return next;
       });
     } catch {
       setErrorMsg(
-        "We couldn't open this file. Please choose a clear photo (JPG/PNG) or a PDF under 4 MB."
+        "We couldn't open one of the selected files. Choose clear JPG/PNG photos or PDFs under 4 MB."
       );
-      setCanRetry(false);
-      setStep("upload");
+    } finally {
+      setPreparingPages(false);
     }
+  }
+
+  function removeQueuedPage(id: string) {
+    setQueuedPages((prev) => {
+      const target = prev.find((p) => p.id === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      const next = prev.filter((p) => p.id !== id);
+      lastPagesRef.current = next;
+      return next;
+    });
   }
 
   function updateLineItem(idx: number, patch: Partial<ServiceLineItem>) {
@@ -419,8 +443,8 @@ export function ScannerModal({
         }
       }
 
-      if (localPreview?.previewUrl) {
-        URL.revokeObjectURL(localPreview.previewUrl);
+      for (const page of queuedPages) {
+        if (page.previewUrl) URL.revokeObjectURL(page.previewUrl);
       }
 
       onSaved();
@@ -495,14 +519,14 @@ export function ScannerModal({
                   <p className="text-amber-100/85 leading-relaxed">{errorMsg}</p>
                 </div>
               </div>
-              {step === "upload" && (canRetry || lastPayloadRef.current) && (
+              {step === "upload" && (canRetry || lastPagesRef.current.length > 0) && (
                 <div className="flex flex-wrap items-center gap-2 pl-6">
-                  {lastPayloadRef.current && (
+                  {lastPagesRef.current.length > 0 && (
                     <button
                       type="button"
                       onClick={() => {
-                        if (lastPayloadRef.current) {
-                          runExtraction(lastPayloadRef.current);
+                        if (lastPagesRef.current.length > 0) {
+                          runExtraction(lastPagesRef.current);
                         }
                       }}
                       className="h-8 px-3.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-zinc-950 font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
@@ -529,32 +553,152 @@ export function ScannerModal({
 
           {step === "upload" && (
             <div className="space-y-4">
-              <label className="block border-2 border-dashed border-zinc-700 hover:border-sky-400/70 rounded-2xl p-8 text-center cursor-pointer bg-zinc-950/60 transition">
-                <input
-                  type="file"
-                  accept="image/*,application/pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleFileSelected(f);
-                  }}
-                />
-                <div className="mx-auto h-12 w-12 rounded-2xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-center mb-3">
-                  <Camera className="h-6 w-6 text-sky-400" />
+              {queuedPages.length === 0 ? (
+                <label className="block border-2 border-dashed border-zinc-700 hover:border-sky-400/70 rounded-2xl p-8 text-center cursor-pointer bg-zinc-950/60 transition">
+                  <input
+                    type="file"
+                    accept="image/*,application/pdf"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      handleFilesAdded(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                  <div className="mx-auto h-12 w-12 rounded-2xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-center mb-3">
+                    {preparingPages ? (
+                      <Loader2 className="h-6 w-6 text-sky-400 animate-spin" />
+                    ) : (
+                      <Camera className="h-6 w-6 text-sky-400" />
+                    )}
+                  </div>
+                  <p className="text-sm font-medium text-zinc-100">
+                    Snap photos or choose PDF pages (up to {MAX_SCAN_PAGES})
+                  </p>
+                  <p className="text-xs text-zinc-400 mt-1 max-w-md mx-auto">
+                    Attach 1–{MAX_SCAN_PAGES} pages of the <strong>same</strong>{" "}
+                    service invoice, RCA, CASCO, or ITP — Gemini reads them all
+                    together as <strong>1 single document</strong>.
+                  </p>
+                  <span className="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-xl bg-zinc-100 text-zinc-950 text-xs font-semibold">
+                    <Upload className="h-3.5 w-3.5" />
+                    Select / Snap Page(s)
+                  </span>
+                </label>
+              ) : (
+                <div className="rounded-2xl bg-zinc-950/80 border border-zinc-800 p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-zinc-100">
+                        {queuedPages.length} / {MAX_SCAN_PAGES} pages ready (1
+                        document)
+                      </p>
+                      <p className="text-[11px] text-zinc-400">
+                        Add every page of this service, RCA, CASCO, or ITP
+                        before scanning.
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 shrink-0">
+                      1 AI scan
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                    {queuedPages.map((page, idx) => (
+                      <div
+                        key={page.id}
+                        className="relative rounded-xl bg-zinc-900 border border-zinc-800 overflow-hidden aspect-[3/4] flex items-center justify-center group"
+                      >
+                        {page.previewUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={page.previewUrl}
+                            alt={`Page ${idx + 1}`}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center gap-1 text-sky-400 px-2 text-center">
+                            <FileText className="h-6 w-6" />
+                            <span className="text-[10px] text-zinc-400 truncate max-w-full">
+                              PDF
+                            </span>
+                          </div>
+                        )}
+                        <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-mono text-zinc-100">
+                          P{idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeQueuedPage(page.id)}
+                          aria-label={`Remove page ${idx + 1}`}
+                          className="absolute top-1 right-1 h-6 w-6 rounded-full bg-black/80 hover:bg-red-500 text-white flex items-center justify-center cursor-pointer transition"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+
+                    {queuedPages.length < MAX_SCAN_PAGES && (
+                      <label className="rounded-xl border-2 border-dashed border-zinc-700 hover:border-sky-400/70 bg-zinc-900/50 aspect-[3/4] flex flex-col items-center justify-center gap-1 text-zinc-400 hover:text-sky-300 cursor-pointer transition">
+                        <input
+                          type="file"
+                          accept="image/*,application/pdf"
+                          multiple
+                          className="hidden"
+                          onChange={(e) => {
+                            handleFilesAdded(e.target.files);
+                            e.target.value = "";
+                          }}
+                        />
+                        {preparingPages ? (
+                          <Loader2 className="h-5 w-5 animate-spin text-sky-400" />
+                        ) : (
+                          <Plus className="h-5 w-5" />
+                        )}
+                        <span className="text-[10px] font-medium">
+                          Add Page
+                        </span>
+                      </label>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/80">
+                    <label className="h-9 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition">
+                      <input
+                        type="file"
+                        accept="image/*,application/pdf"
+                        multiple
+                        className="hidden"
+                        disabled={queuedPages.length >= MAX_SCAN_PAGES}
+                        onChange={(e) => {
+                          handleFilesAdded(e.target.files);
+                          e.target.value = "";
+                        }}
+                      />
+                      <Camera className="h-3.5 w-3.5" />
+                      <span>
+                        {queuedPages.length < MAX_SCAN_PAGES
+                          ? "Add Another Page"
+                          : `Max ${MAX_SCAN_PAGES} Pages`}
+                      </span>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => runExtraction(queuedPages)}
+                      disabled={preparingPages}
+                      className="h-9 px-4 rounded-xl bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>
+                        {queuedPages.length === 1
+                          ? "Scan Document"
+                          : `Scan ${queuedPages.length} Pages as 1`}
+                      </span>
+                    </button>
+                  </div>
                 </div>
-                <p className="text-sm font-medium text-zinc-100">
-                  Snap photo or choose PDF / receipt image
-                </p>
-                <p className="text-xs text-zinc-400 mt-1 max-w-md mx-auto">
-                  Drop a service invoice (factură/deviz), RCA policy, ITP
-                  certificate, or Rovinietă. Gemini extracts all fields &amp;
-                  text in memory without eating cloud storage.
-                </p>
-                <span className="inline-flex items-center gap-1.5 mt-4 px-3.5 py-1.5 rounded-xl bg-zinc-100 text-zinc-950 text-xs font-medium">
-                  <Upload className="h-3.5 w-3.5" />
-                  Scan Photo or PDF
-                </span>
-              </label>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/80 text-xs text-zinc-400">
                 <span>No receipt photo handy?</span>
@@ -588,8 +732,11 @@ export function ScannerModal({
             <div className="py-14 text-center space-y-3">
               <Loader2 className="h-8 w-8 text-sky-400 animate-spin mx-auto" />
               <p className="text-sm font-medium text-zinc-100">
-                Reading VIN, license plate, dates, costs &amp; full text with
-                Gemini…
+                Reading{" "}
+                {queuedPages.length > 1
+                  ? `${queuedPages.length} pages together as 1 document`
+                  : "VIN, license plate, dates, costs & text"}{" "}
+                with Gemini…
               </p>
               <p className="text-xs text-zinc-400">
                 Processed in memory — zero file storage consumed
@@ -599,35 +746,50 @@ export function ScannerModal({
 
           {step === "review" && (
             <form onSubmit={handleSave} className="space-y-4">
-              {localPreview && draft.confidence < 0.65 && (
+              {queuedPages.length > 0 && draft.confidence < 0.65 && (
                 <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 text-xs text-amber-200 flex items-center gap-2">
                   <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
                   <span>
-                    This photo was a little hard to read — please double-check
-                    the dates and amount before saving.
+                    One or more pages were a little hard to read — please
+                    double-check the dates and total before saving.
                   </span>
                 </div>
               )}
-              {localPreview && (
+              {queuedPages.length > 0 && (
                 <div className="flex items-center gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800">
-                  {localPreview.previewUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={localPreview.previewUrl}
-                      alt="Temporary scan preview"
-                      className="h-16 w-16 rounded-lg object-cover border border-zinc-800 shrink-0"
-                    />
-                  ) : (
-                    <div className="h-14 w-14 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center shrink-0">
-                      <FileText className="h-6 w-6 text-sky-400" />
-                    </div>
-                  )}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {queuedPages.slice(0, 3).map((page, idx) =>
+                      page.previewUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          key={page.id}
+                          src={page.previewUrl}
+                          alt={`Page ${idx + 1}`}
+                          className="h-14 w-11 rounded-lg object-cover border border-zinc-800"
+                        />
+                      ) : (
+                        <div
+                          key={page.id}
+                          className="h-14 w-11 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center"
+                        >
+                          <FileText className="h-5 w-5 text-sky-400" />
+                        </div>
+                      )
+                    )}
+                    {queuedPages.length > 3 && (
+                      <span className="h-14 px-2 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-[11px] font-mono text-zinc-400">
+                        +{queuedPages.length - 3}
+                      </span>
+                    )}
+                  </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-300">
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">
-                        Extracted from {localPreview.fileName} (image won&apos;t
-                        be stored)
+                        {queuedPages.length === 1
+                          ? `Extracted from ${queuedPages[0].fileName}`
+                          : `Combined ${queuedPages.length} pages into 1 record`}{" "}
+                        (not stored)
                       </span>
                     </div>
                     <p className="text-[11px] text-zinc-400 mt-0.5">
