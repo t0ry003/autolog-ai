@@ -345,6 +345,83 @@ export function GarageDashboard({
     [activeComplianceByCar]
   );
 
+  const fleetSummary = useMemo(() => {
+    const perCar = cars.map((car) => {
+      const carComps = complianceItems.filter(
+        (i) => i.car_id === car.id && i.is_active
+      );
+      const carServices = serviceRecords.filter((s) => s.car_id === car.id);
+
+      let spentRon = 0;
+      for (const s of carServices) {
+        if (s.currency !== "EUR") spentRon += Number(s.total_cost || 0);
+      }
+      for (const c of complianceItems) {
+        if (c.car_id === car.id && c.currency !== "EUR") {
+          spentRon += Number(c.cost_amount || 0);
+        }
+      }
+
+      const docs = CORE_COMPLIANCE_TYPES.map((typeKey) => {
+        const item = carComps.find((c) => c.item_type === typeKey) ?? null;
+        const days = item ? daysUntil(item.expires_at) : null;
+        return {
+          typeKey,
+          shortLabel: COMPLIANCE_META[typeKey].shortLabel,
+          item,
+          days,
+          tone: expiryTone(days),
+        };
+      });
+
+      const owner = familyMembers.find((m) => m.default_car_id === car.id);
+      const health = carHealthBadge(car.id);
+
+      return {
+        car,
+        ownerName: owner?.display_name ?? null,
+        avatarUrl: carAvatarUrls[car.id] ?? null,
+        spentRon,
+        recordCount: carServices.length + carComps.length,
+        docs,
+        health,
+      };
+    });
+
+    const totalKm = cars.reduce((sum, c) => sum + Number(c.current_km || 0), 0);
+    const totalSpentRon = perCar.reduce((sum, p) => sum + p.spentRon, 0);
+    const trackedDocsCount = perCar.reduce(
+      (sum, p) => sum + p.docs.filter((d) => d.item !== null).length,
+      0
+    );
+    const missingDocsCount = cars.length * CORE_COMPLIANCE_TYPES.length - trackedDocsCount;
+    const validCarsCount = perCar.filter((p) => p.health === "ok").length;
+
+    const upcomingDocs = complianceItems
+      .filter((c) => c.is_active && c.expires_at)
+      .map((c) => {
+        const car = cars.find((x) => x.id === c.car_id);
+        const days = daysUntil(c.expires_at);
+        const meta =
+          COMPLIANCE_META[c.item_type as ComplianceType] ??
+          COMPLIANCE_META.other;
+        return { item: c, car, days, meta, tone: expiryTone(days) };
+      })
+      .filter((x) => x.car && x.days !== null)
+      .sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999))
+      .slice(0, 6);
+
+    return {
+      perCar,
+      totalKm,
+      totalSpentRon,
+      trackedDocsCount,
+      missingDocsCount,
+      validCarsCount,
+      upcomingDocs,
+    };
+  }, [cars, complianceItems, serviceRecords, familyMembers, carAvatarUrls]);
+
   function scrollToHistory() {
     historyRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -582,6 +659,254 @@ export function GarageDashboard({
 
         {/* Active Car Hero, Legal Docs, KPIs & History — smoothly animates on every car switch */}
         <div key={String(selectedView)} className="space-y-5 sm:space-y-6">
+        {selectedView === "fleet" && (
+          <>
+            {/* Fleet Command Header + Proportional Spend Bar */}
+            <section
+              className="anim-car-swap rounded-3xl bg-zinc-900/75 border border-zinc-800/90 p-4 sm:p-5 space-y-4 shadow-xl"
+              style={{ animationDelay: "0ms" }}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-sky-400">
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                    <span>Household Fleet Overview</span>
+                  </div>
+                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-100">
+                    All {cars.length} Vehicles at a Glance
+                  </h1>
+                  <p className="text-xs text-zinc-400">
+                    {fleetSummary.validCarsCount}/{cars.length} fully compliant ·{" "}
+                    {fleetSummary.trackedDocsCount} tracked legal docs
+                    {fleetSummary.missingDocsCount > 0
+                      ? ` · ${fleetSummary.missingDocsCount} missing`
+                      : ""}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-4 sm:text-right">
+                  <div>
+                    <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                      Combined Mileage
+                    </p>
+                    <p className="text-base sm:text-lg font-bold font-mono tabular-nums text-zinc-100">
+                      {formatKm(fleetSummary.totalKm)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {fleetSummary.totalSpentRon > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-zinc-800/80">
+                  <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                    <span>Spend share across vehicles</span>
+                    <span className="font-mono tabular-nums text-zinc-200">
+                      {formatMoney(fleetSummary.totalSpentRon, "RON")}
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full rounded-full bg-zinc-950 border border-zinc-800/80 overflow-hidden flex">
+                    {fleetSummary.perCar.map((entry) => {
+                      const pct =
+                        fleetSummary.totalSpentRon > 0
+                          ? (entry.spentRon / fleetSummary.totalSpentRon) * 100
+                          : 0;
+                      if (pct <= 0) return null;
+                      return (
+                        <div
+                          key={entry.car.id}
+                          style={{
+                            width: `${Math.max(pct, 4)}%`,
+                            backgroundColor:
+                              entry.car.accent_color || "#38bdf8",
+                          }}
+                          title={`${entry.car.nickname}: ${formatMoney(
+                            entry.spentRon,
+                            "RON"
+                          )}`}
+                          className="h-full transition-all duration-500"
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* 3-Car Side-by-Side Comparison Cards */}
+            <section
+              aria-label="Fleet vehicle comparison"
+              className="anim-car-swap grid grid-cols-1 md:grid-cols-3 gap-3.5"
+              style={{ animationDelay: "55ms" }}
+            >
+              {fleetSummary.perCar.map((entry) => {
+                const { car, ownerName, avatarUrl, spentRon, docs, health } =
+                  entry;
+                return (
+                  <div
+                    key={car.id}
+                    className="rounded-3xl bg-zinc-900/75 border border-zinc-800/90 overflow-hidden flex flex-col hover:border-zinc-700 transition"
+                  >
+                    <div
+                      className="h-1 w-full"
+                      style={{
+                        background: `linear-gradient(90deg, ${
+                          car.accent_color || "#38bdf8"
+                        }, transparent 80%)`,
+                      }}
+                    />
+
+                    {/* Photo Banner */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedView(car.id)}
+                      className="relative h-36 w-full bg-zinc-950 overflow-hidden flex items-center justify-center cursor-pointer group"
+                    >
+                      {avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={avatarUrl}
+                          alt={car.nickname}
+                          className="h-full w-full object-cover group-hover:scale-105 transition duration-500"
+                        />
+                      ) : (
+                        <Car
+                          className="h-10 w-10 opacity-70"
+                          style={{ color: car.accent_color || "#38bdf8" }}
+                        />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/20 to-transparent" />
+                      <div className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-zinc-950/80 backdrop-blur border border-zinc-700/70 text-[10px] font-mono">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            health === "expired"
+                              ? "bg-red-400"
+                              : health === "soon"
+                              ? "bg-amber-400"
+                              : "bg-emerald-400"
+                          }`}
+                        />
+                        <span className="text-zinc-200">
+                          {health === "expired"
+                            ? "Action Needed"
+                            : health === "soon"
+                            ? "Incomplete / Soon"
+                            : "All Clear"}
+                        </span>
+                      </div>
+                      <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2 text-left">
+                        <div className="min-w-0">
+                          <p className="text-base font-bold text-white leading-tight truncate">
+                            {car.nickname}
+                          </p>
+                          <p className="text-[11px] text-zinc-300 truncate">
+                            {car.make !== "Configure Make"
+                              ? `${car.make} ${car.model}${
+                                  car.year ? ` · ${car.year}` : ""
+                                }`
+                              : "Tap to configure"}
+                          </p>
+                        </div>
+                        <span className="shrink-0 font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-zinc-950/90 border border-zinc-700 text-zinc-100">
+                          {car.license_plate || "NO PLATE"}
+                        </span>
+                      </div>
+                    </button>
+
+                    {/* 4-Doc Status Matrix */}
+                    <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
+                      <div className="grid grid-cols-2 gap-2">
+                        {docs.map((doc) => (
+                          <div
+                            key={doc.typeKey}
+                            className="rounded-xl bg-zinc-950/90 border border-zinc-800/80 px-2.5 py-2 flex items-center justify-between gap-1.5"
+                          >
+                            <span className="text-[11px] font-medium text-zinc-300 truncate">
+                              {doc.shortLabel}
+                            </span>
+                            <span
+                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full border whitespace-nowrap ${doc.tone.pillClass}`}
+                            >
+                              {doc.days === null
+                                ? "—"
+                                : doc.days < 0
+                                ? `${Math.abs(doc.days)}d!`
+                                : doc.days === 0
+                                ? "Today"
+                                : `${doc.days}d`}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-3 border-t border-zinc-800/80 text-xs">
+                        <div className="space-y-0.5">
+                          <p className="font-mono text-zinc-200 tabular-nums">
+                            {formatKm(car.current_km)}
+                          </p>
+                          <p className="text-[10px] font-mono text-zinc-500">
+                            {ownerName ? `${ownerName} · ` : ""}
+                            {formatMoney(spentRon, "RON")}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedView(car.id)}
+                          className="h-8 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-semibold cursor-pointer transition active:scale-[0.97]"
+                        >
+                          Open &rarr;
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+
+            {/* Renewal Radar across all 3 cars */}
+            {fleetSummary.upcomingDocs.length > 0 && (
+              <section
+                aria-label="Renewal radar"
+                className="anim-car-swap rounded-3xl bg-zinc-900/65 border border-zinc-800/90 p-4 sm:p-5 space-y-3"
+                style={{ animationDelay: "90ms" }}
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                    Renewal Radar (Chronological)
+                  </h2>
+                  <span className="text-[11px] font-mono text-zinc-500">
+                    Next {fleetSummary.upcomingDocs.length}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {fleetSummary.upcomingDocs.map((row) => (
+                    <button
+                      key={row.item.id}
+                      type="button"
+                      onClick={() => row.car && setSelectedView(row.car.id)}
+                      className="text-left rounded-2xl bg-zinc-950/90 border border-zinc-800/85 hover:border-zinc-700 p-3 flex items-center justify-between gap-2.5 cursor-pointer transition"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-zinc-100 truncate">
+                          {row.car?.nickname} · {row.meta.shortLabel}
+                        </p>
+                        <p className="text-[11px] font-mono text-zinc-400">
+                          {formatDateRo(row.item.expires_at)}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 text-[10px] font-mono px-2 py-0.5 rounded-full border ${row.tone.pillClass}`}
+                      >
+                        {row.tone.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
+        )}
+
         {selectedView !== "fleet" && activeCar && (
           <>
             <section
