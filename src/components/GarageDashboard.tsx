@@ -388,7 +388,6 @@ export function GarageDashboard({
       };
     });
 
-    const totalKm = cars.reduce((sum, c) => sum + Number(c.current_km || 0), 0);
     const totalSpentRon = perCar.reduce((sum, p) => sum + p.spentRon, 0);
     const trackedDocsCount = perCar.reduce(
       (sum, p) => sum + p.docs.filter((d) => d.item !== null).length,
@@ -413,7 +412,6 @@ export function GarageDashboard({
 
     return {
       perCar,
-      totalKm,
       totalSpentRon,
       trackedDocsCount,
       missingDocsCount,
@@ -547,7 +545,8 @@ export function GarageDashboard({
           </div>
         )}
 
-        {/* 3-Car Switcher: Horizontal snap carousel on phone, 4-col grid on desktop */}
+        {/* 3-Car Switcher: Shown on individual Garage view only (Fleet has its own comparison grid) */}
+        {selectedView !== "fleet" && (
         <section
           aria-label="Garage vehicles"
           className="anim-enter -mx-4 px-4 sm:mx-0 sm:px-0"
@@ -632,11 +631,7 @@ export function GarageDashboard({
             <button
               type="button"
               onClick={() => setSelectedView("fleet")}
-              className={`snap-start shrink-0 w-[190px] sm:w-auto text-left rounded-2xl p-3 border transition-all duration-200 active:scale-[0.98] cursor-pointer flex flex-col justify-between ${
-                selectedView === "fleet"
-                  ? "bg-zinc-900 border-sky-400/60 shadow-[0_0_0_1px_rgba(56,189,248,0.18)]"
-                  : "bg-zinc-900/40 border-zinc-800/80 hover:bg-zinc-900 hover:border-zinc-700"
-              }`}
+              className="snap-start shrink-0 w-[190px] sm:w-auto text-left rounded-2xl p-3 border transition-all duration-200 active:scale-[0.98] cursor-pointer flex flex-col justify-between bg-zinc-900/40 border-zinc-800/80 hover:bg-zinc-900 hover:border-zinc-700"
             >
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-[13px] text-zinc-100">
@@ -656,6 +651,7 @@ export function GarageDashboard({
             </button>
           </div>
         </section>
+        )}
 
         {/* Active Car Hero, Legal Docs, KPIs & History — smoothly animates on every car switch */}
         <div key={String(selectedView)} className="space-y-5 sm:space-y-6">
@@ -684,16 +680,14 @@ export function GarageDashboard({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-4 sm:text-right">
-                  <div>
-                    <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
-                      Combined Mileage
-                    </p>
-                    <p className="text-base sm:text-lg font-bold font-mono tabular-nums text-zinc-100">
-                      {formatKm(fleetSummary.totalKm)}
-                    </p>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedView(initialDefaultCarId)}
+                  className="self-start sm:self-auto h-9 px-3.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition active:scale-[0.98]"
+                >
+                  <Car className="h-3.5 w-3.5 text-sky-400" />
+                  <span>&larr; Back to Garage</span>
+                </button>
               </div>
 
               {fleetSummary.totalSpentRon > 0 && (
