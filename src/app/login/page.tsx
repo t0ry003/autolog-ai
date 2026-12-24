@@ -49,7 +49,7 @@ export default function LoginPage() {
 
       <div className="mx-auto w-full max-w-md">
         <div className="flex items-center gap-3 mb-7">
-          <BrandLogo className="h-11 w-11 rounded-2xl shadow-lg shrink-0" />
+          <BrandLogo className="h-11 w-11 shrink-0" />
           <div>
             <div className="flex items-center gap-2">
               <span className="text-lg font-semibold tracking-tight">

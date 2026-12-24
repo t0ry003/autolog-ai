@@ -366,7 +366,7 @@ export function GarageDashboard({
         <div className="mx-auto max-w-6xl px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
           {/* Left: Brand */}
           <div className="flex items-center gap-2.5 min-w-0">
-            <BrandLogo className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-xl shadow-sm" />
+            <BrandLogo className="h-8 w-8 sm:h-9 sm:w-9 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-[15px] sm:text-sm tracking-tight text-zinc-100 truncate">
@@ -1347,7 +1347,7 @@ export function GarageDashboard({
 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
-                <BrandLogo className="h-10 w-10 rounded-xl shrink-0" />
+                <BrandLogo className="h-10 w-10 shrink-0" />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-zinc-100 truncate">
                     {currentMember.display_name}

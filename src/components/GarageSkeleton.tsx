@@ -16,7 +16,7 @@ export function GarageSkeleton() {
       <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-xl safe-pt">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <BrandLogo className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl animate-pulse" />
+            <BrandLogo className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 animate-pulse" />
             <div className="space-y-1.5">
               <div className="h-3.5 w-28 rounded-md skeleton" />
               <div className="hidden sm:block h-2.5 w-36 rounded-md skeleton" />
