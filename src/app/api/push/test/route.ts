@@ -67,7 +67,29 @@ export async function POST(request: Request) {
       }
     }
 
+    // Only alert on the MOST RECENT scheduled service per car
+    const latestServiceByCar = new Map<number, NonNullable<typeof services>[number]>();
     for (const srv of services ?? []) {
+      if (!srv.next_due_date) continue;
+      const prev = latestServiceByCar.get(srv.car_id);
+      if (!prev) {
+        latestServiceByCar.set(srv.car_id, srv);
+        continue;
+      }
+      const srvDate = srv.service_date || "";
+      const prevDate = prev.service_date || "";
+      if (
+        srvDate > prevDate ||
+        (srvDate === prevDate && (srv.odometer_km || 0) > (prev.odometer_km || 0)) ||
+        (srvDate === prevDate &&
+          (srv.odometer_km || 0) === (prev.odometer_km || 0) &&
+          srv.id > prev.id)
+      ) {
+        latestServiceByCar.set(srv.car_id, srv);
+      }
+    }
+
+    for (const srv of latestServiceByCar.values()) {
       if (!srv.next_due_date) continue;
       const d = daysUntil(srv.next_due_date);
       if (d !== null && d <= 30) {

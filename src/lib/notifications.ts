@@ -120,7 +120,30 @@ export async function runExpirationNotifications(opts: {
     });
   }
 
+  // Only alert on the MOST RECENT scheduled service per car (old completed services must never alarm overdue)
+  type ServiceRow = Database["public"]["Tables"]["service_records"]["Row"];
+  const latestServiceByCar = new Map<number, ServiceRow>();
   for (const srv of services ?? []) {
+    if (!srv.next_due_date) continue;
+    const prev = latestServiceByCar.get(srv.car_id);
+    if (!prev) {
+      latestServiceByCar.set(srv.car_id, srv);
+      continue;
+    }
+    const srvDate = srv.service_date || "";
+    const prevDate = prev.service_date || "";
+    if (
+      srvDate > prevDate ||
+      (srvDate === prevDate && (srv.odometer_km || 0) > (prev.odometer_km || 0)) ||
+      (srvDate === prevDate &&
+        (srv.odometer_km || 0) === (prev.odometer_km || 0) &&
+        srv.id > prev.id)
+    ) {
+      latestServiceByCar.set(srv.car_id, srv);
+    }
+  }
+
+  for (const srv of latestServiceByCar.values()) {
     if (!srv.next_due_date) continue;
     const d = daysUntil(srv.next_due_date);
     if (d === null) continue;

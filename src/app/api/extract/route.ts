@@ -150,7 +150,7 @@ const EXTRACTION_SCHEMA: Schema = {
     title: {
       type: Type.STRING,
       description:
-        "Concise human-readable title in Romanian or English, e.g. 'Poliță RCA Groupama', 'Certificat ITP Stație RAR', 'Revizie Ulei + Filtre'.",
+        "SHORT standardized title (2-5 words MAX, NO 'Factură', 'Deviz', 'Evidență', 'Poliță de asigurare', workshop names, or km numbers!). Examples: 'Revizie Ulei & Filtre', 'Revizie & Plăcuțe Frână Față', 'Revizie & Lichid Frână', 'Schimb Anvelope', 'RCA Generali', 'CASCO Generali', 'Certificat ITP', 'Rovinietă CNAIR'.",
     },
     provider: {
       type: Type.STRING,
@@ -297,6 +297,59 @@ function cleanJsonText(raw: string): string {
   return fenceMatch ? fenceMatch[1].trim() : trimmed;
 }
 
+function standardizeTitle(draft: ExtractedDocumentDraft): string {
+  const raw = (draft.title || "").trim();
+  if (draft.record_kind === "compliance") {
+    const provider = (draft.provider || "")
+      .replace(/\b(S\.?C\.?|S\.?R\.?L\.?|S\.?A\.?|ASIGURARE|REASIGURARE|ROMANIA|ROMÂNIA)\b/gi, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .split(" ")[0];
+    if (draft.compliance_type === "itp") return "Certificat ITP";
+    if (draft.compliance_type === "rca") return provider ? `RCA ${provider}` : "Asigurare RCA";
+    if (draft.compliance_type === "casco") return provider ? `CASCO ${provider}` : "Asigurare CASCO";
+    if (draft.compliance_type === "rovinieta") return "Rovinietă CNAIR";
+    if (draft.compliance_type === "extinguisher") return "Stingător Auto";
+    if (draft.compliance_type === "medical_kit") return "Trusă Medicală";
+    if (draft.compliance_type === "tax") return "Impozit Auto";
+  }
+
+  // Strip noisy document prefixes, workshop names, and raw km clutter from service titles
+  const cleaned = raw
+    .replace(/\b(factură|factura|și|si|deviz|evidență|evidenta|servicii|întreținere|intretinere|comandă|comanda|bon fiscal|obligatorie|hyundai|i30|i40|ioniq)\b/gi, " ")
+    .replace(/\b\d{1,3}(?:[.\s]?\d{3})?\s*km\b/gi, " ")
+    .replace(/\s*[-–·/]+\s*/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (draft.record_kind === "service") {
+    if (!cleaned || cleaned.length < 4 || cleaned.length > 48) {
+      const hay = `${raw} ${draft.notes} ${draft.extracted_text}`.toLowerCase();
+      const extras: string[] = [];
+      if (/pl[ăa]cu[țt]e.*fr[âa]n[ăa]/i.test(hay)) {
+        extras.push(/fa[țt][ăa]/i.test(hay) ? "Plăcuțe Frână Față" : "Plăcuțe Frână");
+      } else if (/discuri.*fr[âa]n[ăa]/i.test(hay)) {
+        extras.push("Discuri Frână");
+      }
+      if (/lichid.*fr[âa]n[ăa]/i.test(hay)) extras.push("Lichid Frână");
+      if (/distribu[țt]ie/i.test(hay)) extras.push("Distribuție");
+      if (/baterie|acumulator/i.test(hay)) extras.push("Baterie");
+      if (/anvelope/i.test(hay)) extras.push("Anvelope");
+
+      if (draft.service_type === "scheduled") {
+        return extras.length > 0
+          ? `Revizie & ${extras[0]}`
+          : "Revizie Ulei & Filtre";
+      }
+      if (extras.length > 0) return extras.join(" & ");
+      return cleaned.slice(0, 44) || "Lucrare Service";
+    }
+    return cleaned.slice(0, 48);
+  }
+
+  return raw.slice(0, 48) || "Document Auto";
+}
+
 function normalizeDraft(draft: ExtractedDocumentDraft): ExtractedDocumentDraft {
   const validFrom = isValidIsoDate(draft.valid_from)
     ? draft.valid_from.slice(0, 10)
@@ -341,6 +394,7 @@ function normalizeDraft(draft: ExtractedDocumentDraft): ExtractedDocumentDraft {
 
   return {
     ...draft,
+    title: standardizeTitle(draft),
     detected_vin: normalizeVin(draft.detected_vin || ""),
     detected_plate: (draft.detected_plate || "").trim().toUpperCase(),
     odometer_km: odometerKm,
@@ -758,17 +812,16 @@ ${JSON.stringify(garageSummary, null, 2)}
     if (parsed.record_kind === "service" && parsed.service_type === "scheduled") {
       const targetCar = (cars ?? []).find((c) => c.id === parsed.matched_car_id);
       if (targetCar) {
-        if (!parsed.next_due_km && parsed.odometer_km && parsed.odometer_km > 0) {
+        // Always respect the user's configured car service interval (e.g. 10,000 km instead of a generic 15,000 km sticker)
+        if (parsed.odometer_km && parsed.odometer_km > 0) {
           parsed.next_due_km = parsed.odometer_km + targetCar.service_interval_km;
         }
         const baseDate =
           parsed.service_date || new Date().toISOString().slice(0, 10);
-        if (!parsed.next_due_date) {
-          parsed.next_due_date = addMonthsIso(
-            baseDate,
-            targetCar.service_interval_months
-          );
-        }
+        parsed.next_due_date = addMonthsIso(
+          baseDate,
+          targetCar.service_interval_months
+        );
       }
     }
 

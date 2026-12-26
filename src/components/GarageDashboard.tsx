@@ -203,14 +203,20 @@ export function GarageDashboard({
     let nextDueKm: number | null = null;
     let nextDueDate: string | null = null;
     if (activeCar) {
-      const carServices = serviceRecords.filter((s) => s.car_id === activeCar.id);
-      for (const s of carServices) {
-        if (s.next_due_km && (!nextDueKm || s.next_due_km > nextDueKm)) {
-          nextDueKm = s.next_due_km;
-        }
-        if (s.next_due_date && (!nextDueDate || s.next_due_date > nextDueDate)) {
-          nextDueDate = s.next_due_date;
-        }
+      const carServices = serviceRecords
+        .filter((s) => s.car_id === activeCar.id && (s.next_due_km || s.next_due_date))
+        .sort((a, b) => {
+          const dCmp = (b.service_date || "").localeCompare(a.service_date || "");
+          if (dCmp !== 0) return dCmp;
+          if ((b.odometer_km || 0) !== (a.odometer_km || 0)) {
+            return (b.odometer_km || 0) - (a.odometer_km || 0);
+          }
+          return b.id - a.id;
+        });
+      const latest = carServices[0];
+      if (latest) {
+        nextDueKm = latest.next_due_km ?? null;
+        nextDueDate = latest.next_due_date ?? null;
       }
     }
 
