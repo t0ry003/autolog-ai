@@ -200,3 +200,14 @@ export function formatDateRo(dateStr: string | null | undefined): string {
     year: "numeric",
   });
 }
+
+/** Shorten verbose Romanian legal insurer strings for clean, un-truncated UI display */
+export function formatProviderShort(raw: string | null | undefined): string {
+  if (!raw) return "";
+  return raw
+    .replace(/\b(S\.?C\.?|S\.?R\.?L\.?|S\.?A\.?)\b/gi, "")
+    .replace(/\bASIGURARE\s*[-–]?\s*REASIGURARE\b/gi, "")
+    .replace(/\bREASIGURARE\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}

@@ -41,6 +41,7 @@ import {
   formatDateRo,
   formatKm,
   formatMoney,
+  formatProviderShort,
 } from "@/lib/format";
 import { BrandLogo } from "@/components/BrandLogo";
 import { AnimatedSheet } from "@/components/AnimatedSheet";
@@ -188,21 +189,53 @@ export function GarageDashboard({
     let complianceRon = 0;
     let extraEur = 0;
 
+    let serviceCount = 0;
+    let complianceCount = 0;
+
     for (const s of serviceRecords) {
       if (!scopedCarIds.has(s.car_id)) continue;
+      serviceCount++;
       if (s.currency === "EUR") extraEur += Number(s.total_cost || 0);
       else serviceRon += Number(s.total_cost || 0);
     }
 
     for (const c of complianceItems) {
       if (!scopedCarIds.has(c.car_id)) continue;
+      if (c.is_active) complianceCount++;
       if (c.currency === "EUR") extraEur += Number(c.cost_amount || 0);
       else complianceRon += Number(c.cost_amount || 0);
     }
 
     let nextDueKm: number | null = null;
     let nextDueDate: string | null = null;
-    if (activeCar) {
+    let nextDueCarNickname: string | null = null;
+    if (selectedView === "fleet") {
+      // Pick soonest upcoming revision across all 3 cars
+      const perCarLatest: ServiceRecordRow[] = [];
+      for (const car of cars) {
+        const latest = serviceRecords
+          .filter((s) => s.car_id === car.id && (s.next_due_km || s.next_due_date))
+          .sort((a, b) => {
+            const dCmp = (b.service_date || "").localeCompare(a.service_date || "");
+            if (dCmp !== 0) return dCmp;
+            if ((b.odometer_km || 0) !== (a.odometer_km || 0)) {
+              return (b.odometer_km || 0) - (a.odometer_km || 0);
+            }
+            return b.id - a.id;
+          })[0];
+        if (latest) perCarLatest.push(latest);
+      }
+      perCarLatest.sort((a, b) =>
+        (a.next_due_date || "9999").localeCompare(b.next_due_date || "9999")
+      );
+      const soonest = perCarLatest[0];
+      if (soonest) {
+        nextDueKm = soonest.next_due_km ?? null;
+        nextDueDate = soonest.next_due_date ?? null;
+        nextDueCarNickname =
+          cars.find((c) => c.id === soonest.car_id)?.nickname ?? null;
+      }
+    } else if (activeCar) {
       const carServices = serviceRecords
         .filter((s) => s.car_id === activeCar.id && (s.next_due_km || s.next_due_date))
         .sort((a, b) => {
@@ -224,9 +257,12 @@ export function GarageDashboard({
       totalRon: serviceRon + complianceRon,
       serviceRon,
       complianceRon,
+      serviceCount,
+      complianceCount,
       extraEur,
       nextDueKm,
       nextDueDate,
+      nextDueCarNickname,
     };
   }, [serviceRecords, complianceItems, scopedCarIds, activeCar]);
 
@@ -757,11 +793,20 @@ export function GarageDashboard({
                       }}
                     />
 
-                    {/* Photo Banner */}
+                    {/* Photo Banner — tinted ambient backdrop when no photo uploaded */}
                     <button
                       type="button"
                       onClick={() => setSelectedView(car.id)}
-                      className="relative h-36 w-full bg-zinc-950 overflow-hidden flex items-center justify-center cursor-pointer group"
+                      className="relative h-36 w-full overflow-hidden flex items-center justify-center cursor-pointer group"
+                      style={
+                        avatarUrl
+                          ? undefined
+                          : {
+                              background: `radial-gradient(240px 120px at 50% 42%, ${
+                                car.accent_color || "#38bdf8"
+                              }26, #0b0b0e 78%)`,
+                            }
+                      }
                     >
                       {avatarUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -772,27 +817,27 @@ export function GarageDashboard({
                         />
                       ) : (
                         <Car
-                          className="h-10 w-10 opacity-70"
+                          className="h-11 w-11 opacity-85 -mt-4"
                           style={{ color: car.accent_color || "#38bdf8" }}
                         />
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/20 to-transparent" />
-                      <div className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-zinc-950/80 backdrop-blur border border-zinc-700/70 text-[10px] font-mono">
+                      <div className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-zinc-950/75 backdrop-blur ring-1 ring-white/10 text-[10px] font-medium">
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
                             health === "expired"
                               ? "bg-red-400"
-                              : health === "soon"
-                              ? "bg-amber-400"
-                              : "bg-emerald-400"
+                              : docs.every((d) => d.item !== null)
+                              ? health === "soon"
+                                ? "bg-amber-400"
+                                : "bg-emerald-400"
+                              : "bg-sky-400"
                           }`}
                         />
-                        <span className="text-zinc-200">
+                        <span className="text-zinc-200 tabular-nums">
                           {health === "expired"
                             ? "Action Needed"
-                            : health === "soon"
-                            ? "Incomplete / Soon"
-                            : "All Clear"}
+                            : `${docs.filter((d) => d.item !== null).length}/${docs.length} Docs`}
                         </span>
                       </div>
                       <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2 text-left">
@@ -911,143 +956,96 @@ export function GarageDashboard({
 
         {selectedView !== "fleet" && activeCar && (
           <>
+            {/* Full-Bleed iOS-Style Car Hero Card (compact & balanced on mobile + desktop) */}
             <section
               className="anim-car-swap rounded-3xl bg-[#111114] ring-1 ring-white/[0.06] overflow-hidden shadow-[0_12px_40px_rgba(0,0,0,0.35)]"
               style={{ animationDelay: "0ms" }}
             >
+              {/* Full-bleed Photo Banner */}
               <div
-                className="h-1 w-full"
-                style={{
-                  background: `linear-gradient(90deg, ${
-                    activeCar.accent_color || "#38bdf8"
-                  }, transparent 75%)`,
-                }}
-              />
+                className="relative h-40 sm:h-48 w-full overflow-hidden flex items-center justify-center"
+                style={
+                  carAvatarUrls[activeCar.id]
+                    ? undefined
+                    : {
+                        background: `radial-gradient(360px 160px at 50% 42%, ${
+                          activeCar.accent_color || "#38bdf8"
+                        }2b, #0c0c0f 78%)`,
+                      }
+                }
+              >
+                {carAvatarUrls[activeCar.id] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={carAvatarUrls[activeCar.id]}
+                    alt={activeCar.nickname}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <Car
+                    className="h-14 w-14 opacity-80 -mt-5"
+                    style={{ color: activeCar.accent_color || "#38bdf8" }}
+                  />
+                )}
 
-              <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
-                  {/* Car Photo */}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSettingsModal({ open: true, tab: "car" })
-                    }
-                    title="Change car photo"
-                    className="group relative h-40 w-full sm:h-24 sm:w-36 rounded-2xl bg-zinc-950 border border-zinc-800/90 overflow-hidden flex items-center justify-center shrink-0 cursor-pointer"
-                  >
-                    {carAvatarUrls[activeCar.id] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={carAvatarUrls[activeCar.id]}
-                        alt={activeCar.nickname}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center gap-1.5 text-zinc-500">
-                        <Car
-                          className="h-8 w-8 sm:h-6 sm:w-6"
-                          style={{ color: activeCar.accent_color || "#38bdf8" }}
-                        />
-                        <span className="text-[11px] font-mono">+ Add Photo</span>
-                      </div>
-                    )}
-                    <span className="absolute bottom-2 right-2 sm:inset-0 sm:bottom-auto sm:right-auto bg-black/65 sm:bg-black/55 sm:opacity-0 sm:group-hover:opacity-100 transition px-2 py-1 sm:p-0 rounded-lg sm:rounded-none flex items-center justify-center text-[11px] font-medium text-white gap-1">
-                      <Camera className="h-3.5 w-3.5" />
-                      <span>Photo</span>
-                    </span>
-                  </button>
+                <div className="absolute inset-0 bg-gradient-to-t from-[#111114] via-[#111114]/35 to-black/15" />
 
-                  {/* Car Identity */}
-                  <div className="space-y-2 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center rounded-lg overflow-hidden border border-zinc-700/90 font-mono text-[11px] font-bold shadow-sm">
-                        <span className="bg-blue-700 text-white px-1.5 py-0.5 text-[10px]">
+                {/* Floating Photo / Edit Car button in top-right */}
+                <button
+                  type="button"
+                  onClick={() => setSettingsModal({ open: true, tab: "car" })}
+                  className="absolute top-3 right-3 h-8 px-3 rounded-full bg-black/50 hover:bg-black/70 backdrop-blur-md ring-1 ring-white/15 text-[11px] font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition active:scale-[0.97]"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>Edit</span>
+                </button>
+
+                {/* Overlaid Identity */}
+                <div className="absolute bottom-3 left-4 right-4 sm:left-5 sm:right-5 flex items-end justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-sm">
+                        {activeCar.nickname}
+                      </h1>
+                      <span className="inline-flex items-center rounded-md overflow-hidden ring-1 ring-white/20 font-mono text-[10px] font-bold shadow-sm">
+                        <span className="bg-blue-700 text-white px-1.5 py-0.5 text-[9px]">
                           RO
                         </span>
-                        <span className="bg-zinc-950 text-zinc-100 px-2 py-0.5 tracking-wider">
+                        <span className="bg-zinc-950/90 text-zinc-100 px-2 py-0.5 tracking-wider">
                           {activeCar.license_plate || "SET-PLATE"}
                         </span>
                       </span>
-                      <h1 className="text-lg sm:text-xl font-bold tracking-tight text-zinc-100 truncate">
-                        {activeCar.nickname}
-                      </h1>
                     </div>
-
                     {activeCar.make && activeCar.make !== "Configure Make" && (
-                      <p className="text-xs text-zinc-400">
-                        {activeCar.make} {activeCar.model}{" "}
-                        {activeCar.year ? `· ${activeCar.year}` : ""}
+                      <p className="text-xs text-zinc-300/90">
+                        {activeCar.make} {activeCar.model}
+                        {activeCar.year ? ` · ${activeCar.year}` : ""}
                       </p>
                     )}
-
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-zinc-400">
-                      {activeCar.vin ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard.writeText(activeCar.vin);
-                            setCopiedVin(true);
-                            setTimeout(() => setCopiedVin(false), 1800);
-                          }}
-                          className="inline-flex items-center gap-1.5 font-mono text-[11px] px-2 py-0.5 rounded-lg bg-zinc-950/80 border border-zinc-800 text-zinc-300 hover:text-sky-300 hover:border-zinc-700 cursor-pointer transition"
-                          title="Copy VIN"
-                        >
-                          <span className="truncate max-w-[180px] sm:max-w-none">
-                            {activeCar.vin}
-                          </span>
-                          {copiedVin ? (
-                            <Check className="h-3 w-3 text-emerald-400 shrink-0" />
-                          ) : (
-                            <Copy className="h-3 w-3 text-zinc-500 shrink-0" />
-                          )}
-                        </button>
-                      ) : (
-                        <span className="text-[11px] text-amber-300/90">
-                          VIN not set yet
-                        </span>
-                      )}
-
-                      <span className="capitalize inline-flex items-center gap-1 text-[11px]">
-                        <Fuel className="h-3 w-3 text-zinc-500" />
-                        {activeCar.fuel_type}
-                      </span>
-                      {activeCar.oil_spec && (
-                        <span className="font-mono text-[11px]">
-                          Oil {activeCar.oil_spec}
-                        </span>
-                      )}
-                      {activeCar.tire_size && (
-                        <span className="font-mono text-[11px]">
-                          {activeCar.tire_size}
-                        </span>
-                      )}
-                    </div>
                   </div>
-                </div>
 
-                {/* Car Controls */}
-                <div className="flex items-center gap-2 pt-3 border-t border-zinc-800/70 md:border-t-0 md:pt-0 shrink-0">
+                  {/* Quick Odometer Pill right on desktop hero / bottom row on mobile */}
                   {editingKm ? (
-                    <div className="inline-flex items-center gap-1.5 bg-zinc-950 border border-zinc-700 rounded-xl p-1 flex-1 md:flex-initial">
+                    <div className="inline-flex items-center gap-1 bg-zinc-950/95 ring-1 ring-white/20 rounded-full px-2 py-1">
                       <input
                         type="number"
                         value={kmInput}
                         onChange={(e) => setKmInput(e.target.value)}
-                        className="w-28 bg-transparent px-2.5 py-1 text-base sm:text-xs font-mono focus:outline-none"
+                        className="w-24 bg-transparent px-2 text-base sm:text-xs tabular-nums focus:outline-none text-white"
                         placeholder="km"
                         autoFocus
                       />
                       <button
                         type="button"
                         onClick={saveQuickKm}
-                        className="px-2.5 py-1 rounded-lg bg-sky-400 text-zinc-950 text-xs font-semibold cursor-pointer"
+                        className="px-2.5 py-0.5 rounded-full bg-sky-400 text-zinc-950 text-[11px] font-semibold cursor-pointer"
                       >
                         Save
                       </button>
                       <button
                         type="button"
                         onClick={() => setEditingKm(false)}
-                        className="p-1 text-zinc-500 hover:text-zinc-300 cursor-pointer"
+                        className="p-0.5 text-zinc-400 hover:text-white cursor-pointer"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -1059,24 +1057,48 @@ export function GarageDashboard({
                         setKmInput(String(activeCar.current_km || 0));
                         setEditingKm(true);
                       }}
-                      className="h-10 sm:h-9 px-3.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-mono tabular-nums inline-flex items-center justify-center gap-1.5 flex-1 md:flex-initial cursor-pointer transition"
+                      className="shrink-0 h-8 px-3 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-md ring-1 ring-white/15 text-xs font-semibold tabular-nums text-white inline-flex items-center gap-1.5 cursor-pointer transition active:scale-[0.97]"
                     >
                       <Gauge className="h-3.5 w-3.5 text-sky-400" />
                       <span>{formatKm(activeCar.current_km)}</span>
                     </button>
                   )}
+                </div>
+              </div>
 
+              {/* Compact Spec Strip */}
+              <div className="px-4 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-zinc-400 border-t border-white/[0.05]">
+                {activeCar.vin ? (
                   <button
                     type="button"
-                    onClick={() =>
-                      setSettingsModal({ open: true, tab: "car" })
-                    }
-                    className="h-10 sm:h-9 px-3.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium inline-flex items-center justify-center gap-1.5 flex-1 md:flex-initial cursor-pointer transition"
+                    onClick={() => {
+                      navigator.clipboard.writeText(activeCar.vin);
+                      setCopiedVin(true);
+                      setTimeout(() => setCopiedVin(false), 1800);
+                    }}
+                    className="inline-flex items-center gap-1.5 font-mono text-[11px] text-zinc-300 hover:text-sky-300 cursor-pointer transition"
+                    title="Copy VIN"
                   >
-                    <Settings className="h-3.5 w-3.5 text-zinc-400" />
-                    <span>Edit Car</span>
+                    <span>{activeCar.vin}</span>
+                    {copiedVin ? (
+                      <Check className="h-3 w-3 text-emerald-400 shrink-0" />
+                    ) : (
+                      <Copy className="h-3 w-3 text-zinc-500 shrink-0" />
+                    )}
                   </button>
-                </div>
+                ) : (
+                  <span className="text-amber-300/90">VIN not set</span>
+                )}
+                <span className="capitalize inline-flex items-center gap-1">
+                  <Fuel className="h-3 w-3 text-zinc-500" />
+                  {activeCar.fuel_type}
+                </span>
+                {activeCar.oil_spec && (
+                  <span className="tabular-nums">Oil {activeCar.oil_spec}</span>
+                )}
+                {activeCar.tire_size && (
+                  <span className="tabular-nums">{activeCar.tire_size}</span>
+                )}
               </div>
             </section>
 
@@ -1146,9 +1168,9 @@ export function GarageDashboard({
                         {activeItem ? (
                           <div className="space-y-0.5 text-[11px] sm:text-xs">
                             <p className="text-zinc-200 font-medium truncate">
-                              {activeItem.provider || activeItem.title}
+                              {formatProviderShort(activeItem.provider) || activeItem.title}
                             </p>
-                            <p className="text-zinc-400 font-mono tabular-nums">
+                            <p className="text-zinc-400 tabular-nums">
                               {formatDateRo(activeItem.expires_at)}
                             </p>
                           </div>
@@ -1159,14 +1181,14 @@ export function GarageDashboard({
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-zinc-800/80 text-[11px]">
-                        <span className="font-mono text-zinc-400 tabular-nums truncate">
+                      <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-white/[0.06] text-[11px]">
+                        <span className="text-zinc-400 tabular-nums truncate">
                           {activeItem && activeItem.cost_amount > 0
                             ? formatMoney(
                                 activeItem.cost_amount,
                                 activeItem.currency
                               )
-                            : "—"}
+                            : ""}
                         </span>
 
                         <button
@@ -1244,8 +1266,11 @@ export function GarageDashboard({
               <span>Service &amp; Parts</span>
               <Wrench className="h-3.5 w-3.5 text-emerald-400" />
             </div>
-            <p className="text-base sm:text-lg font-bold font-mono tabular-nums text-zinc-100">
+            <p className="text-base sm:text-lg font-bold tabular-nums tracking-tight text-zinc-100">
               {formatMoney(stats.serviceRon, "RON")}
+            </p>
+            <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
+              {stats.serviceCount} {stats.serviceCount === 1 ? "entry" : "entries"}
             </p>
           </div>
 
@@ -1254,8 +1279,11 @@ export function GarageDashboard({
               <span>RCA, ITP &amp; Tax</span>
               <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
             </div>
-            <p className="text-base sm:text-lg font-bold font-mono tabular-nums text-zinc-100">
+            <p className="text-base sm:text-lg font-bold tabular-nums tracking-tight text-zinc-100">
               {formatMoney(stats.complianceRon, "RON")}
+            </p>
+            <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
+              {stats.complianceCount} active {stats.complianceCount === 1 ? "doc" : "docs"}
             </p>
           </div>
 
@@ -1264,15 +1292,17 @@ export function GarageDashboard({
               <span>Next Revision</span>
               <Calendar className="h-3.5 w-3.5 text-violet-400" />
             </div>
-            {selectedView !== "fleet" &&
-            activeCar &&
-            (stats.nextDueKm || stats.nextDueDate) ? (
+            {stats.nextDueKm || stats.nextDueDate ? (
               <div>
-                <p className="text-sm sm:text-base font-bold font-mono tabular-nums text-zinc-100">
+                <p className="text-sm sm:text-base font-bold tabular-nums tracking-tight text-zinc-100">
                   {stats.nextDueKm ? formatKm(stats.nextDueKm) : "—"}
                 </p>
-                <p className="text-[11px] text-zinc-400 mt-0.5 truncate">
-                  {stats.nextDueKm && activeCar.current_km
+                <p className="text-[11px] text-zinc-400 mt-0.5 truncate tabular-nums">
+                  {selectedView === "fleet" && stats.nextDueCarNickname
+                    ? `${stats.nextDueCarNickname}${
+                        stats.nextDueDate ? ` · ${formatDateRo(stats.nextDueDate)}` : ""
+                      }`
+                    : stats.nextDueKm && activeCar?.current_km
                     ? `${new Intl.NumberFormat("ro-RO").format(
                         stats.nextDueKm - activeCar.current_km
                       )} km left`
@@ -1295,36 +1325,36 @@ export function GarageDashboard({
           className="anim-car-swap rounded-3xl bg-[#111114] ring-1 ring-white/[0.06] p-4 sm:p-6 space-y-4 scroll-mt-20"
           style={{ animationDelay: "150ms" }}
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-zinc-100">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-zinc-100 truncate">
                 {selectedView === "fleet"
                   ? "All 3 Cars History"
                   : `${activeCar?.nickname} History`}
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="hidden sm:block text-xs text-zinc-400">
                 Invoices, parts, mileage &amp; renewed documents
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() =>
                   setScannerState({ open: true, mode: "manual_service" })
                 }
-                className="h-9 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition flex-1 sm:flex-initial justify-center"
+                className="h-8 px-2.5 sm:px-3 rounded-full bg-zinc-800 hover:bg-zinc-700 text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>Log Service</span>
+                <span>Log</span>
               </button>
               <button
                 type="button"
                 onClick={() => setScannerState({ open: true, mode: "scan" })}
-                className="h-9 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition flex-1 sm:flex-initial justify-center"
+                className="h-8 px-2.5 sm:px-3 rounded-full bg-sky-500/15 hover:bg-sky-500/25 ring-1 ring-sky-400/30 text-sky-300 text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition"
               >
                 <Camera className="h-3.5 w-3.5" />
-                <span>Scan Receipt</span>
+                <span>Scan</span>
               </button>
             </div>
           </div>
@@ -1414,17 +1444,17 @@ export function GarageDashboard({
                           <p className="text-sm font-semibold text-zinc-100 leading-snug">
                             {s.title}
                           </p>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-400">
-                            <span className="font-mono">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-zinc-400">
+                            <span className="tabular-nums">
                               {formatDateRo(s.service_date)}
                             </span>
                             {s.odometer_km > 0 && (
-                              <span className="font-mono text-zinc-300">
-                                · {formatKm(s.odometer_km)}
+                              <span className="tabular-nums text-zinc-300">
+                                {formatKm(s.odometer_km)}
                               </span>
                             )}
                             {s.workshop_name && (
-                              <span className="truncate">· {s.workshop_name}</span>
+                              <span className="truncate">{s.workshop_name}</span>
                             )}
                           </div>
                         </div>
@@ -1601,20 +1631,22 @@ export function GarageDashboard({
         </div>
       </main>
 
-      {/* Native-Style Mobile Bottom Navigation Dock */}
+      {/* Authentic iOS 18 Floating Frosted-Glass Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-zinc-800/90 bg-zinc-950/90 backdrop-blur-xl safe-pb"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 safe-pb pointer-events-none"
       >
-        <div className="grid grid-cols-5 items-center h-15 px-1">
+        <div className="pointer-events-auto mx-auto max-w-md rounded-full bg-zinc-900/75 backdrop-blur-2xl ring-1 ring-white/[0.12] shadow-[0_12px_40px_rgba(0,0,0,0.65)] grid grid-cols-5 items-center h-15 px-1.5">
           <button
             type="button"
             onClick={() => {
               setSelectedView(initialDefaultCarId);
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
-            className={`flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium cursor-pointer ${
-              selectedView !== "fleet" ? "text-sky-400" : "text-zinc-500"
+            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full text-[10px] font-medium cursor-pointer transition active:scale-95 ${
+              selectedView !== "fleet"
+                ? "text-sky-400 bg-white/[0.06]"
+                : "text-zinc-400"
             }`}
           >
             <Car className="h-5 w-5" />
@@ -1624,22 +1656,23 @@ export function GarageDashboard({
           <button
             type="button"
             onClick={scrollToHistory}
-            className="flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer"
+            className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full text-[10px] font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer transition active:scale-95"
           >
             <Clock className="h-5 w-5" />
             <span>History</span>
           </button>
 
-          <div className="flex items-center justify-center">
-            <button
-              type="button"
-              onClick={() => setScannerState({ open: true, mode: "scan" })}
-              aria-label="Scan Receipt or Document"
-              className="-mt-5 h-13 w-13 rounded-2xl bg-sky-400 hover:bg-sky-300 text-zinc-950 shadow-lg shadow-sky-500/25 border-4 border-zinc-950 flex items-center justify-center cursor-pointer active:scale-95 transition"
-            >
-              <Camera className="h-5 w-5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setScannerState({ open: true, mode: "scan" })}
+            aria-label="Scan Receipt or Document"
+            className="flex flex-col items-center justify-center gap-0.5 py-1 rounded-full text-[10px] font-semibold text-sky-300 cursor-pointer transition active:scale-95"
+          >
+            <span className="h-7 w-7 rounded-full bg-sky-400 text-zinc-950 flex items-center justify-center shadow-sm">
+              <Camera className="h-4 w-4" />
+            </span>
+            <span>Scan</span>
+          </button>
 
           <button
             type="button"
@@ -1647,8 +1680,10 @@ export function GarageDashboard({
               setSelectedView("fleet");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
-            className={`flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium cursor-pointer ${
-              selectedView === "fleet" ? "text-sky-400" : "text-zinc-500"
+            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full text-[10px] font-medium cursor-pointer transition active:scale-95 ${
+              selectedView === "fleet"
+                ? "text-sky-400 bg-white/[0.06]"
+                : "text-zinc-400"
             }`}
           >
             <LayoutGrid className="h-5 w-5" />
@@ -1658,7 +1693,7 @@ export function GarageDashboard({
           <button
             type="button"
             onClick={() => setSettingsModal({ open: true, tab: "car" })}
-            className="flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer"
+            className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full text-[10px] font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer transition active:scale-95"
           >
             <Settings className="h-5 w-5" />
             <span>Settings</span>
