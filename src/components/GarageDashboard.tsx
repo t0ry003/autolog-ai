@@ -516,29 +516,31 @@ export function GarageDashboard({
           <BrowserNotificationPopup state={pushState} />
         </div>
 
-        {/* Upcoming Expirations Alert Strip */}
+        {/* Upcoming Expirations Alert Strip — refined, calm left-accent bar */}
         {urgentFleetAlerts.length > 0 && (
           <div
-            className="anim-enter rounded-2xl bg-amber-500/8 border border-amber-500/25 p-3.5 sm:p-4 space-y-2.5"
+            className="anim-enter rounded-2xl bg-[#14120e] ring-1 ring-amber-400/20 border-l-2 border-l-amber-400 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
             style={{ animationDelay: "40ms" }}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
-              <p className="text-[11px] font-mono font-semibold text-amber-200 uppercase tracking-wider">
-                Expiring Soon ({urgentFleetAlerts.length})
-              </p>
+              <span className="text-xs font-semibold text-amber-200">
+                {urgentFleetAlerts.length}{" "}
+                {urgentFleetAlerts.length === 1 ? "renewal" : "renewals"} soon
+              </span>
             </div>
-            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:justify-end">
               {urgentFleetAlerts.map((a) => (
                 <button
                   key={a.id}
                   type="button"
                   onClick={() => setSelectedView(a.car.id)}
-                  className="shrink-0 text-xs px-3 py-1.5 rounded-xl bg-zinc-950/90 border border-amber-500/25 text-zinc-200 hover:border-amber-400/60 cursor-pointer transition"
+                  className="shrink-0 text-xs px-3 py-1 rounded-full bg-white/[0.04] hover:bg-white/[0.09] ring-1 ring-amber-400/20 text-zinc-200 cursor-pointer transition"
                 >
-                  <strong className="font-semibold">{a.car.nickname}</strong>:{" "}
-                  {a.title}{" "}
-                  <span className="text-amber-300 font-mono ml-1">
+                  <span className="font-semibold">{a.car.nickname}</span>
+                  <span className="text-zinc-500 mx-1">·</span>
+                  <span>{a.title}</span>
+                  <span className="text-amber-300 font-mono ml-1.5 tabular-nums">
                     {a.days < 0
                       ? `${Math.abs(a.days)}d late`
                       : a.days === 0
@@ -665,7 +667,7 @@ export function GarageDashboard({
           <>
             {/* Fleet Command Header + Proportional Spend Bar */}
             <section
-              className="anim-car-swap rounded-3xl bg-zinc-900/75 border border-zinc-800/90 p-4 sm:p-5 space-y-4 shadow-xl"
+              className="anim-car-swap rounded-3xl bg-[#111114] ring-1 ring-white/[0.06] p-4 sm:p-6 space-y-4 shadow-[0_12px_40px_rgba(0,0,0,0.35)]"
               style={{ animationDelay: "0ms" }}
             >
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -744,7 +746,7 @@ export function GarageDashboard({
                 return (
                   <div
                     key={car.id}
-                    className="rounded-3xl bg-zinc-900/75 border border-zinc-800/90 overflow-hidden flex flex-col hover:border-zinc-700 transition"
+                    className="rounded-3xl bg-[#111114] ring-1 ring-white/[0.06] overflow-hidden flex flex-col hover:ring-white/[0.14] transition"
                   >
                     <div
                       className="h-1 w-full"
@@ -867,7 +869,7 @@ export function GarageDashboard({
             {fleetSummary.upcomingDocs.length > 0 && (
               <section
                 aria-label="Renewal radar"
-                className="anim-car-swap rounded-3xl bg-zinc-900/65 border border-zinc-800/90 p-4 sm:p-5 space-y-3"
+                className="anim-car-swap rounded-3xl bg-[#111114] ring-1 ring-white/[0.06] p-4 sm:p-6 space-y-3"
                 style={{ animationDelay: "90ms" }}
               >
                 <div className="flex items-center justify-between">
@@ -910,7 +912,7 @@ export function GarageDashboard({
         {selectedView !== "fleet" && activeCar && (
           <>
             <section
-              className="anim-car-swap rounded-3xl bg-zinc-900/75 border border-zinc-800/90 overflow-hidden shadow-xl"
+              className="anim-car-swap rounded-3xl bg-[#111114] ring-1 ring-white/[0.06] overflow-hidden shadow-[0_12px_40px_rgba(0,0,0,0.35)]"
               style={{ animationDelay: "0ms" }}
             >
               <div
@@ -1115,7 +1117,13 @@ export function GarageDashboard({
                   return (
                     <div
                       key={typeKey}
-                      className={`rounded-2xl bg-zinc-900/75 border ${tone.cardBorderClass} p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition hover:bg-zinc-900`}
+                      className={`rounded-2xl bg-[#111114] ring-1 ${
+                        days !== null && days <= 0
+                          ? "ring-red-400/35"
+                          : days !== null && days <= 30
+                          ? "ring-amber-400/30"
+                          : "ring-white/[0.06]"
+                      } p-4 flex flex-col justify-between gap-3 transition hover:bg-[#16161b]`}
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-1.5">
@@ -1216,7 +1224,7 @@ export function GarageDashboard({
           className="anim-car-swap grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3"
           style={{ animationDelay: "105ms" }}
         >
-          <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-3.5 sm:p-4">
+          <div className="rounded-2xl bg-[#111114] ring-1 ring-white/[0.06] p-4">
             <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1.5">
               <span>Total Spend</span>
               <Wallet className="h-3.5 w-3.5 text-sky-400" />
@@ -1231,7 +1239,7 @@ export function GarageDashboard({
             )}
           </div>
 
-          <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-3.5 sm:p-4">
+          <div className="rounded-2xl bg-[#111114] ring-1 ring-white/[0.06] p-4">
             <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1.5">
               <span>Service &amp; Parts</span>
               <Wrench className="h-3.5 w-3.5 text-emerald-400" />
@@ -1241,7 +1249,7 @@ export function GarageDashboard({
             </p>
           </div>
 
-          <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-3.5 sm:p-4">
+          <div className="rounded-2xl bg-[#111114] ring-1 ring-white/[0.06] p-4">
             <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1.5">
               <span>RCA, ITP &amp; Tax</span>
               <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
@@ -1251,7 +1259,7 @@ export function GarageDashboard({
             </p>
           </div>
 
-          <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-3.5 sm:p-4">
+          <div className="rounded-2xl bg-[#111114] ring-1 ring-white/[0.06] p-4">
             <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1.5">
               <span>Next Revision</span>
               <Calendar className="h-3.5 w-3.5 text-violet-400" />
@@ -1281,10 +1289,10 @@ export function GarageDashboard({
           </div>
         </section>
 
-        {/* Chronological Service & Document History */}
+        {/* Chronological Service & Document History — calm editorial divided list */}
         <section
           ref={historyRef}
-          className="anim-car-swap rounded-3xl bg-zinc-900/70 border border-zinc-800/90 p-4 sm:p-5 space-y-4 scroll-mt-20"
+          className="anim-car-swap rounded-3xl bg-[#111114] ring-1 ring-white/[0.06] p-4 sm:p-6 space-y-4 scroll-mt-20"
           style={{ animationDelay: "150ms" }}
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1369,7 +1377,7 @@ export function GarageDashboard({
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-white/[0.06] -mx-4 sm:-mx-6">
               {timeline.map((entry) => {
                 if (entry.kind === "service") {
                   const s = entry.record;
@@ -1387,7 +1395,7 @@ export function GarageDashboard({
                   return (
                     <div
                       key={entryKey}
-                      className="rounded-2xl bg-zinc-950/90 border border-zinc-800/85 p-3.5 sm:p-4 space-y-3"
+                      className="px-4 sm:px-6 py-4 space-y-2.5 transition hover:bg-white/[0.02]"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="space-y-1 min-w-0">
@@ -1454,7 +1462,7 @@ export function GarageDashboard({
                       </div>
 
                       {s.notes && (
-                        <p className="text-xs text-zinc-400 bg-zinc-900/70 rounded-xl px-3 py-2 border border-zinc-800/70">
+                        <p className="text-xs text-zinc-400 leading-relaxed pl-3 border-l-2 border-zinc-800">
                           {s.notes}
                         </p>
                       )}
@@ -1508,7 +1516,7 @@ export function GarageDashboard({
                 return (
                   <div
                     key={entryKey}
-                    className="rounded-2xl bg-zinc-950/90 border border-zinc-800/85 p-3.5 sm:p-4 space-y-2.5"
+                    className="px-4 sm:px-6 py-4 space-y-2.5 transition hover:bg-white/[0.02]"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1 min-w-0">

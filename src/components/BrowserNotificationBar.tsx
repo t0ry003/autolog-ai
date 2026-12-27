@@ -454,65 +454,62 @@ export function BrowserNotificationPopup({
   }
 
   return (
-    <div className="rounded-2xl bg-zinc-900/90 border border-sky-500/25 p-3.5 sm:p-4 space-y-3 shadow-lg">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="h-9 w-9 rounded-xl bg-sky-500/12 border border-sky-500/25 flex items-center justify-center shrink-0 mt-0.5">
+    <div className="rounded-2xl bg-[#111114]/95 backdrop-blur-xl ring-1 ring-white/[0.08] px-4 py-3.5 sm:px-5 space-y-3 shadow-[0_8px_32px_rgba(0,0,0,0.4)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-9 w-9 rounded-full bg-gradient-to-br from-sky-400/20 to-emerald-400/15 ring-1 ring-sky-400/25 flex items-center justify-center shrink-0">
             {isInAppWebView ? (
               <ExternalLink className="h-4 w-4 text-amber-300" />
             ) : canInstallNative || needsIosInstall ? (
-              <Smartphone className="h-4 w-4 text-sky-400" />
+              <Smartphone className="h-4 w-4 text-sky-300" />
             ) : (
-              <BellRing className="h-4 w-4 text-sky-400" />
+              <BellRing className="h-4 w-4 text-sky-300" />
             )}
           </div>
-          <div className="space-y-0.5 min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-[13px] font-semibold text-zinc-100 leading-snug">
               {isInAppWebView
                 ? "Open in Safari or Chrome"
                 : needsIosInstall
-                ? "Install on iPhone & Enable Alerts"
+                ? "Add to Home Screen for Alerts"
                 : canInstallNative && !subscribed
                 ? "Install App & Enable Alerts"
                 : canInstallNative
-                ? "Install Miracol AutoLog App"
+                ? "Install Miracol AutoLog"
                 : subscribed
-                ? "Alerts Enabled"
-                : "Enable Expiration Alerts"}
+                ? "Alerts Active"
+                : "Get Expiration Reminders"}
             </p>
-            <p className="text-xs text-zinc-400 leading-relaxed">
+            <p className="text-xs text-zinc-400 leading-snug truncate sm:whitespace-normal">
               {feedback
                 ? feedback.text
                 : isInAppWebView
-                ? "Email app browsers block installs & push notifications. Tap ⋯ and choose 'Open in Safari / Chrome'."
+                ? "Tap ⋯ and choose Open in Safari / Chrome to enable alerts."
                 : needsIosInstall
-                ? "Add this app to your Home Screen first so iOS allows push reminders."
-                : "Get notified 30, 14, 7, and 1 day before any ITP, RCA, Rovinietă, or service expires."}
+                ? "Add to Home Screen first so iPhone allows push notifications."
+                : "Friendly push alerts before ITP, RCA, Rovinietă & service expire."}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={dismissPrompt}
+            aria-label="Hide notification prompt"
+            title="Hide"
+            className="sm:hidden h-8 w-8 rounded-full hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100 flex items-center justify-center shrink-0 cursor-pointer transition"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={dismissPrompt}
-          aria-label="Hide notification prompt"
-          title="Hide"
-          className="h-8 w-8 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100 flex items-center justify-center shrink-0 cursor-pointer transition"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      {(canInstallNative || needsIosInstall || needsPushConsent) && (
-        <div className="flex flex-wrap items-center gap-2 pl-12">
+        <div className="flex items-center gap-2 shrink-0 pl-12 sm:pl-0">
           {canInstallNative && (
             <button
               type="button"
               onClick={installApp}
-              className="h-8 px-3.5 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+              className="h-8 px-3.5 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition active:scale-[0.97]"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>Install App</span>
+              <span>Install</span>
             </button>
           )}
 
@@ -520,7 +517,7 @@ export function BrowserNotificationPopup({
             <button
               type="button"
               onClick={installApp}
-              className="h-8 px-3.5 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+              className="h-8 px-3.5 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition active:scale-[0.97]"
             >
               <Share className="h-3.5 w-3.5" />
               <span>{showIosGuide ? "Hide Steps" : "How to Install"}</span>
@@ -532,7 +529,7 @@ export function BrowserNotificationPopup({
               type="button"
               disabled={busy}
               onClick={enableNotifications}
-              className="h-8 px-3.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition"
+              className="h-8 px-4 rounded-full bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition active:scale-[0.97]"
             >
               {busy ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -546,12 +543,14 @@ export function BrowserNotificationPopup({
           <button
             type="button"
             onClick={dismissPrompt}
-            className="h-8 px-3 rounded-xl text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/80 cursor-pointer transition"
+            className="hidden sm:inline-flex h-8 w-8 rounded-full hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100 items-center justify-center cursor-pointer transition"
+            aria-label="Hide notification prompt"
+            title="Hide"
           >
-            Hide
+            <X className="h-4 w-4" />
           </button>
         </div>
-      )}
+      </div>
 
       {showIosGuide && (
         <div className="rounded-xl bg-zinc-950/90 border border-zinc-800 p-3 text-xs text-zinc-300 space-y-1.5">
