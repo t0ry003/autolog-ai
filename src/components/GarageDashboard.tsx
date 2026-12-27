@@ -187,6 +187,7 @@ export function GarageDashboard({
   const stats = useMemo(() => {
     let serviceRon = 0;
     let complianceRon = 0;
+    let complianceEur = 0;
     let extraEur = 0;
 
     let serviceCount = 0;
@@ -202,8 +203,10 @@ export function GarageDashboard({
     for (const c of complianceItems) {
       if (!scopedCarIds.has(c.car_id)) continue;
       if (c.is_active) complianceCount++;
-      if (c.currency === "EUR") extraEur += Number(c.cost_amount || 0);
-      else complianceRon += Number(c.cost_amount || 0);
+      if (c.currency === "EUR") {
+        extraEur += Number(c.cost_amount || 0);
+        complianceEur += Number(c.cost_amount || 0);
+      } else complianceRon += Number(c.cost_amount || 0);
     }
 
     let nextDueKm: number | null = null;
@@ -257,6 +260,7 @@ export function GarageDashboard({
       totalRon: serviceRon + complianceRon,
       serviceRon,
       complianceRon,
+      complianceEur,
       serviceCount,
       complianceCount,
       extraEur,
@@ -831,7 +835,9 @@ export function GarageDashboard({
                               ? health === "soon"
                                 ? "bg-amber-400"
                                 : "bg-emerald-400"
-                              : "bg-sky-400"
+                              : docs.some((d) => d.item !== null)
+                              ? "bg-sky-400"
+                              : "bg-zinc-500"
                           }`}
                         />
                         <span className="text-zinc-200 tabular-nums">
@@ -1280,10 +1286,18 @@ export function GarageDashboard({
               <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
             </div>
             <p className="text-base sm:text-lg font-bold tabular-nums tracking-tight text-zinc-100">
-              {formatMoney(stats.complianceRon, "RON")}
+              {stats.complianceRon > 0
+                ? formatMoney(stats.complianceRon, "RON")
+                : stats.complianceEur > 0
+                ? formatMoney(stats.complianceEur, "EUR")
+                : formatMoney(0, "RON")}
             </p>
             <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
-              {stats.complianceCount} active {stats.complianceCount === 1 ? "doc" : "docs"}
+              {stats.complianceRon > 0 && stats.complianceEur > 0
+                ? `+ ${formatMoney(stats.complianceEur, "EUR")}`
+                : `${stats.complianceCount} active ${
+                    stats.complianceCount === 1 ? "doc" : "docs"
+                  }`}
             </p>
           </div>
 
@@ -1634,7 +1648,7 @@ export function GarageDashboard({
       {/* Authentic iOS 18 Floating Frosted-Glass Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 safe-pb pointer-events-none"
+        className="md:hidden fixed bottom-2 inset-x-0 z-40 px-3 safe-pb pointer-events-none"
       >
         <div className="pointer-events-auto mx-auto max-w-md rounded-full bg-zinc-900/75 backdrop-blur-2xl ring-1 ring-white/[0.12] shadow-[0_12px_40px_rgba(0,0,0,0.65)] grid grid-cols-5 items-center h-15 px-1.5">
           <button

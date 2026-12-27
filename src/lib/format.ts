@@ -208,6 +208,7 @@ export function formatProviderShort(raw: string | null | undefined): string {
     .replace(/\b(S\.?C\.?|S\.?R\.?L\.?|S\.?A\.?)\b/gi, "")
     .replace(/\bASIGURARE\s*[-–]?\s*REASIGURARE\b/gi, "")
     .replace(/\bREASIGURARE\b/gi, "")
+    .replace(/^[.\s,-]+|[.\s,-]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
