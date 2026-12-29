@@ -2,11 +2,18 @@
 
 :root {
   color-scheme: dark;
+  --canvas: #060709;
+  --surface-1: #101216;
+  --surface-2: #171a21;
+  --surface-3: #20242d;
+  --hairline: rgba(255, 255, 255, 0.065);
+  --accent: #38bdf8;
+  --accent-emerald: #34d399;
 }
 
 html,
 body {
-  background-color: #09090b;
+  background-color: var(--canvas);
   color: #f4f4f5;
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
@@ -14,7 +21,7 @@ body {
 
 body {
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, sans-serif;
+    "SF Pro Text", "Segoe UI", Roboto, sans-serif;
 }
 
 .font-mono {
@@ -38,6 +45,23 @@ body {
   padding-top: env(safe-area-inset-top);
 }
 
+.app-surface {
+  background-color: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+
+.app-surface-elevated {
+  background-color: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--hairline),
+    0 14px 40px rgba(0, 0, 0, 0.45);
+}
+
+.app-glass {
+  background-color: rgba(12, 14, 18, 0.78);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+
 @keyframes fade-up {
   from {
     opacity: 0;
@@ -49,10 +73,10 @@ body {
   }
 }
 
-@keyframes car-swap {
+@keyframes view-swap {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.99);
+    transform: translate3d(0, 8px, 0) scale(0.992);
   }
   to {
     opacity: 1;
@@ -69,34 +93,23 @@ body {
   }
 }
 
-@keyframes sheet-up {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 28px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes modal-pop {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
 @keyframes backdrop-out {
   from {
     opacity: 1;
   }
   to {
     opacity: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -107,7 +120,18 @@ body {
   }
   to {
     opacity: 0;
-    transform: translate3d(0, 32px, 0);
+    transform: translate3d(0, 36px, 0);
+  }
+}
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -118,7 +142,7 @@ body {
   }
   to {
     opacity: 0;
-    transform: translate3d(0, 8px, 0) scale(0.97);
+    transform: translate3d(0, 10px, 0) scale(0.97);
   }
 }
 
@@ -132,11 +156,11 @@ body {
 }
 
 .anim-enter {
-  animation: fade-up 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-car-swap {
-  animation: car-swap 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: view-swap 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-backdrop {
@@ -148,7 +172,7 @@ body {
 }
 
 .anim-sheet {
-  animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sheet-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-sheet-out {
@@ -167,9 +191,9 @@ body {
 .skeleton {
   background: linear-gradient(
     90deg,
-    rgba(39, 39, 42, 0.45) 0%,
-    rgba(63, 63, 70, 0.55) 50%,
-    rgba(39, 39, 42, 0.45) 100%
+    rgba(255, 255, 255, 0.04) 0%,
+    rgba(255, 255, 255, 0.09) 50%,
+    rgba(255, 255, 255, 0.04) 100%
   );
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.5s ease-in-out infinite;

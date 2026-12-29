@@ -83,9 +83,9 @@ export function AnimatedSheet({
       <div
         className={`w-full ${
           mobileOnly ? "" : maxWidthClass
-        } bg-zinc-900 border border-zinc-800 rounded-t-3xl ${
-          mobileOnly ? "border-b-0" : "sm:rounded-2xl max-h-[92vh]"
-        } shadow-2xl flex flex-col overflow-hidden safe-pb ${
+        } bg-[#101216] ring-1 ring-white/[0.09] rounded-t-[28px] ${
+          mobileOnly ? "rounded-b-none" : "sm:rounded-3xl max-h-[92vh]"
+        } shadow-[0_24px_64px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden safe-pb ${
           closing ? "anim-sheet-out" : "anim-sheet"
         }`}
       >

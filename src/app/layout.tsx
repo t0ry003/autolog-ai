@@ -36,7 +36,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#09090b",
+  themeColor: "#060709",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -52,7 +52,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full bg-zinc-950 text-zinc-100 font-sans selection:bg-sky-500/30 selection:text-sky-100">
+      <body className="min-h-full bg-[#060709] text-zinc-100 font-sans selection:bg-sky-500/30 selection:text-sky-100">
         <script
           dangerouslySetInnerHTML={{
             __html: `

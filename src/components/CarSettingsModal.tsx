@@ -294,13 +294,13 @@ export function CarSettingsModal({
         <div className="flex justify-center pt-2.5 sm:hidden shrink-0">
           <div className="h-1 w-10 rounded-full bg-zinc-700" />
         </div>
-        <div className="flex items-center justify-between px-5 py-3.5 sm:py-4 border-b border-zinc-800 shrink-0">
-          <div className="flex gap-1.5 p-1 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-medium">
+        <div className="flex items-center justify-between px-5 py-3.5 sm:py-4 border-b border-white/[0.06] shrink-0">
+          <div className="flex gap-1 p-1 rounded-full bg-[#171a21] ring-1 ring-white/[0.06] text-xs font-medium">
             <button
               type="button"
               onClick={() => setTab("car")}
-              className={`px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
-                tab === "car" ? "bg-zinc-800 text-white" : "text-zinc-400"
+              className={`px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition ${
+                tab === "car" ? "bg-white/[0.12] text-white" : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
               <Car className="h-3.5 w-3.5" />
@@ -309,12 +309,12 @@ export function CarSettingsModal({
             <button
               type="button"
               onClick={() => setTab("family")}
-              className={`px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
-                tab === "family" ? "bg-zinc-800 text-white" : "text-zinc-400"
+              className={`px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition ${
+                tab === "family" ? "bg-white/[0.12] text-white" : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
               <Users className="h-3.5 w-3.5" />
-              Users &amp; Alerts (3)
+              Users (3)
             </button>
           </div>
 
@@ -338,7 +338,7 @@ export function CarSettingsModal({
           {tab === "car" ? (
             <form onSubmit={saveCar} className="space-y-3.5">
               {/* Car Avatar Photo Uploader */}
-              <div className="flex items-center gap-4 p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800">
+              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#171a21] ring-1 ring-white/[0.06]">
                 <div className="h-20 w-28 rounded-xl bg-zinc-900 border border-zinc-800 overflow-hidden flex items-center justify-center shrink-0 relative">
                   {avatarPreview ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -654,7 +654,7 @@ export function CarSettingsModal({
                 {membersForm.map((m, idx) => (
                   <div
                     key={m.id}
-                    className="rounded-xl bg-zinc-950 border border-zinc-800 p-3.5 space-y-2.5"
+                    className="rounded-2xl bg-[#171a21] ring-1 ring-white/[0.06] p-4 space-y-2.5"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold tracking-wide text-sky-400">

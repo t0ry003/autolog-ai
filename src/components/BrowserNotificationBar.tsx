@@ -596,7 +596,7 @@ export function BrowserPushHeaderButton({
           ? "Notifications blocked — tap for help"
           : "Notifications & App Install"
       }
-      className="relative h-9 w-9 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer transition shrink-0"
+      className="relative h-9 w-9 rounded-full bg-white/[0.06] hover:bg-white/[0.11] ring-1 ring-white/[0.08] flex items-center justify-center text-zinc-200 hover:text-white cursor-pointer transition shrink-0 active:scale-95"
     >
       {isActive ? (
         <BellRing className="h-4 w-4 text-emerald-400" />
@@ -678,7 +678,7 @@ export function AlertsCenterModal({
 
         <div className="p-5 space-y-4">
           {/* Notification status card */}
-          <div className="rounded-2xl bg-zinc-950/90 border border-zinc-800 p-4 space-y-3">
+          <div className="rounded-2xl bg-[#171a21] ring-1 ring-white/[0.06] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-zinc-100">
                 Browser Notifications
@@ -746,7 +746,7 @@ export function AlertsCenterModal({
           </div>
 
           {/* Install App card */}
-          <div className="rounded-2xl bg-zinc-950/90 border border-zinc-800 p-4 space-y-3">
+          <div className="rounded-2xl bg-[#171a21] ring-1 ring-white/[0.06] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-zinc-100">
                 App Installation

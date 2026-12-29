@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   CheckCircle2,
+  Eye,
+  EyeOff,
   Loader2,
   Lock,
   Mail,
@@ -35,6 +37,7 @@ function RegisterFormContent() {
   });
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -120,11 +123,9 @@ function RegisterFormContent() {
 
   if (invite.loading) {
     return (
-      <div className="rounded-2xl bg-zinc-900/85 border border-zinc-800/90 p-8 shadow-2xl text-center space-y-3">
+      <div className="app-surface rounded-3xl p-8 text-center space-y-3">
         <Loader2 className="h-6 w-6 text-sky-400 animate-spin mx-auto" />
-        <p className="text-xs text-zinc-400">
-          Verifying your personal Miracol AutoLog AI invitation…
-        </p>
+        <p className="text-xs text-zinc-400">Verifying your personal link…</p>
       </div>
     );
   }
@@ -132,29 +133,33 @@ function RegisterFormContent() {
   if (!invite.valid) {
     const alreadyActive = invite.reason === "already_registered";
     return (
-      <div className="rounded-2xl bg-zinc-900/85 border border-zinc-800/90 p-6 shadow-2xl space-y-4 text-center">
-        <div className="mx-auto h-11 w-11 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center">
+      <div className="app-surface rounded-3xl p-6 space-y-4 text-center">
+        <div
+          className={`mx-auto h-12 w-12 rounded-2xl flex items-center justify-center ring-1 ${
+            alreadyActive
+              ? "bg-emerald-500/10 ring-emerald-400/25"
+              : "bg-amber-500/10 ring-amber-400/25"
+          }`}
+        >
           {alreadyActive ? (
             <CheckCircle2 className="h-5 w-5 text-emerald-400" />
           ) : (
             <ShieldAlert className="h-5 w-5 text-amber-400" />
           )}
         </div>
-        <h1 className="text-base font-semibold">
+        <h2 className="text-base font-semibold text-white">
           {alreadyActive
-            ? `Account Already Active${
-                invite.displayName ? ` (${invite.displayName})` : ""
-              }`
+            ? `Account Ready${invite.displayName ? ` (${invite.displayName})` : ""}`
             : "Private Registration Closed"}
-        </h1>
+        </h2>
         <p className="text-xs text-zinc-400 leading-relaxed">
           {alreadyActive
-            ? "Your password has already been set. Sign in below with your email and password."
-            : "Miracol AutoLog AI is strictly limited to 3 private accounts (Rareș, Claudiu, and Mirela). New accounts can only be activated from a fresh registration link inside the email digest."}
+            ? "Your password is already set. Sign in with your email and password."
+            : "Access is strictly limited to 3 private accounts (Rareș, Claudiu, and Mirela)."}
         </p>
         <Link
           href="/login"
-          className="w-full rounded-xl bg-zinc-100 text-zinc-950 hover:bg-white font-medium text-sm py-2.5 px-4 inline-flex items-center justify-center gap-2 transition"
+          className="w-full h-[46px] rounded-full bg-zinc-100 hover:bg-white text-[#060709] font-semibold text-sm inline-flex items-center justify-center gap-2 transition"
         >
           <span>Go to Sign In</span>
           <ArrowRight className="h-4 w-4" />
@@ -164,79 +169,81 @@ function RegisterFormContent() {
   }
 
   return (
-    <div className="rounded-2xl bg-zinc-900/85 border border-zinc-800/90 p-6 shadow-2xl backdrop-blur space-y-5">
-      <div className="rounded-xl bg-sky-500/10 border border-sky-500/30 p-3.5 flex items-start gap-3">
-        <UserCheck className="h-5 w-5 text-sky-400 shrink-0 mt-0.5" />
+    <div className="space-y-4">
+      <div className="app-surface rounded-3xl p-4 flex items-center gap-3">
+        <div className="h-10 w-10 rounded-2xl bg-sky-500/12 ring-1 ring-sky-400/25 flex items-center justify-center shrink-0">
+          <UserCheck className="h-5 w-5 text-sky-400" />
+        </div>
         <div className="text-xs space-y-0.5">
-          <p className="font-semibold text-zinc-100">
-            Welcome, {invite.displayName}!
+          <p className="font-semibold text-white">
+            Welcome, {invite.displayName}
           </p>
-          <p className="text-zinc-300">
-            Choose your password to activate your account
+          <p className="text-zinc-400">
+            Create your password
             {invite.defaultCarNickname
-              ? ` (opens ${invite.defaultCarNickname} by default)`
+              ? ` · opens ${invite.defaultCarNickname} first`
               : ""}
-            .
           </p>
         </div>
       </div>
 
       <form onSubmit={handleActivate} className="space-y-4">
-        <div>
-          <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-            Account Email (Locked)
-          </label>
-          <div className="relative">
-            <Mail className="h-4 w-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="email"
-              readOnly
-              value={invite.email || ""}
-              className="w-full rounded-xl bg-zinc-950/70 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-sm text-zinc-300 font-mono cursor-not-allowed"
-            />
+        <div className="app-surface rounded-3xl overflow-hidden divide-y divide-white/[0.06]">
+          <div className="flex items-center gap-3 px-4 h-[52px] opacity-70">
+            <Mail className="h-4 w-4 text-zinc-500 shrink-0" />
+            <span className="text-sm text-zinc-300 font-mono truncate">
+              {invite.email}
+            </span>
           </div>
-        </div>
 
-        <div>
-          <label className="block text-xs font-medium text-zinc-300 mb-1.5">
-            Choose Password
-          </label>
-          <div className="relative">
-            <Lock className="h-4 w-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <div className="flex items-center gap-3 px-4 h-[52px] focus-within:bg-white/[0.03] transition">
+            <Lock className="h-4 w-4 text-zinc-500 shrink-0" />
             <input
-              type="password"
+              type={showPass ? "text" : "password"}
               required
               minLength={6}
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 6 characters"
-              className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-sky-400"
+              placeholder="New password (min 6 chars)"
+              aria-label="New password"
+              className="w-full bg-transparent text-base sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none"
             />
+            <button
+              type="button"
+              onClick={() => setShowPass((v) => !v)}
+              aria-label={showPass ? "Hide password" : "Show password"}
+              className="h-8 w-8 rounded-full hover:bg-white/[0.08] flex items-center justify-center text-zinc-500 hover:text-zinc-200 cursor-pointer shrink-0 transition"
+            >
+              {showPass ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </button>
           </div>
-        </div>
 
-        <div>
-          <label className="block text-xs font-medium text-zinc-300 mb-1.5">
-            Confirm Password
-          </label>
-          <div className="relative">
-            <Lock className="h-4 w-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <div className="flex items-center gap-3 px-4 h-[52px] focus-within:bg-white/[0.03] transition">
+            <Lock className="h-4 w-4 text-zinc-500 shrink-0" />
             <input
-              type="password"
+              type={showPass ? "text" : "password"}
               required
               minLength={6}
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Repeat password"
-              className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-sky-400"
+              placeholder="Confirm password"
+              aria-label="Confirm password"
+              className="w-full bg-transparent text-base sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none"
             />
           </div>
         </div>
 
         {errorMsg && (
-          <div className="rounded-xl px-3.5 py-2.5 text-xs border bg-red-500/10 border-red-500/30 text-red-200">
+          <div
+            role="alert"
+            className="rounded-2xl px-4 py-3 text-xs font-medium bg-red-500/12 ring-1 ring-red-400/25 text-red-200 text-center"
+          >
             {errorMsg}
           </div>
         )}
@@ -244,14 +251,19 @@ function RegisterFormContent() {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded-xl bg-zinc-100 text-zinc-950 hover:bg-white disabled:opacity-50 font-semibold text-sm py-2.5 px-4 flex items-center justify-center gap-2 transition cursor-pointer"
+          className="w-full h-[50px] rounded-full bg-sky-400 hover:bg-sky-300 active:scale-[0.98] disabled:opacity-60 text-[#060709] font-semibold text-[15px] flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition cursor-pointer"
         >
-          <span>
-            {submitting
-              ? "Activating Account…"
-              : `Activate ${invite.displayName}'s Account`}
-          </span>
-          <ArrowRight className="h-4 w-4" />
+          {submitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Activating…</span>
+            </>
+          ) : (
+            <>
+              <span>Activate Account</span>
+              <ArrowRight className="h-4 w-4" />
+            </>
+          )}
         </button>
       </form>
     </div>
@@ -260,37 +272,32 @@ function RegisterFormContent() {
 
 export default function RegisterPage() {
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col justify-center px-4 py-12 relative overflow-hidden">
+    <div className="min-h-screen bg-[#060709] text-zinc-100 flex flex-col items-center justify-center px-5 py-12 relative overflow-hidden">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10"
         style={{
           background:
-            "radial-gradient(640px 320px at 18% 0%, rgba(56,189,248,0.12), transparent 70%), radial-gradient(560px 320px at 85% 10%, rgba(52,211,153,0.09), transparent 70%)",
+            "radial-gradient(520px 320px at 50% -10%, rgba(56,189,248,0.14), transparent 72%), radial-gradient(420px 260px at 85% 95%, rgba(52,211,153,0.06), transparent 70%)",
         }}
       />
 
-      <div className="mx-auto w-full max-w-md">
-        <div className="flex items-center gap-3 mb-7">
-          <BrandLogo className="h-11 w-11 shrink-0" />
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-lg font-semibold tracking-tight">
-                Miracol AutoLog AI
-              </span>
-              <span className="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/25">
-                Account Setup
-              </span>
-            </div>
+      <div className="w-full max-w-[390px] anim-enter space-y-7">
+        <div className="flex flex-col items-center text-center space-y-3">
+          <BrandLogo className="h-14 w-14" />
+          <div className="space-y-1">
+            <h1 className="text-[22px] font-bold tracking-tight text-white">
+              Account Setup
+            </h1>
             <p className="text-xs text-zinc-400">
-              Rareș · Claudiu · Mirela (3 Private Accounts)
+              Miracol AutoLog · Private 3-Car Vault
             </p>
           </div>
         </div>
 
         <Suspense
           fallback={
-            <div className="rounded-2xl bg-zinc-900/85 border border-zinc-800/90 p-8 text-center text-xs text-zinc-400">
+            <div className="app-surface rounded-3xl p-8 text-center text-xs text-zinc-400">
               Loading invitation…
             </div>
           }

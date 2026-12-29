@@ -465,7 +465,7 @@ export function ScannerModal({
         <div className="flex justify-center pt-2.5 sm:hidden shrink-0">
           <div className="h-1 w-10 rounded-full bg-zinc-700" />
         </div>
-        <div className="flex items-center justify-between px-5 py-3.5 sm:py-4 border-b border-zinc-800 shrink-0">
+        <div className="flex items-center justify-between px-5 py-3.5 sm:py-4 border-b border-white/[0.06] shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="h-8 w-8 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center">
               <Sparkles className="h-4 w-4 text-sky-400" />
@@ -554,7 +554,7 @@ export function ScannerModal({
           {step === "upload" && (
             <div className="space-y-4">
               {queuedPages.length === 0 ? (
-                <label className="block border-2 border-dashed border-zinc-700 hover:border-sky-400/70 rounded-2xl p-8 text-center cursor-pointer bg-zinc-950/60 transition">
+                <label className="block border border-dashed border-white/[0.15] hover:border-sky-400/70 rounded-3xl p-8 text-center cursor-pointer bg-[#171a21]/80 transition">
                   <input
                     type="file"
                     accept="image/*,application/pdf"
@@ -586,7 +586,7 @@ export function ScannerModal({
                   </span>
                 </label>
               ) : (
-                <div className="rounded-2xl bg-zinc-950/80 border border-zinc-800 p-4 space-y-4">
+                <div className="rounded-3xl bg-[#171a21] ring-1 ring-white/[0.06] p-4 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-semibold text-zinc-100">
