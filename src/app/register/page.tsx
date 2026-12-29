@@ -15,6 +15,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ThemeIconButton } from "@/components/ThemeProvider";
 import { createClient } from "@/lib/supabase/client";
 
 interface InviteStatus {
@@ -123,9 +124,9 @@ function RegisterFormContent() {
 
   if (invite.loading) {
     return (
-      <div className="app-surface rounded-3xl p-8 text-center space-y-3">
-        <Loader2 className="h-6 w-6 text-sky-400 animate-spin mx-auto" />
-        <p className="text-xs text-zinc-400">Verifying your personal link…</p>
+      <div className="apple-card p-8 text-center space-y-3">
+        <Loader2 className="h-6 w-6 text-[var(--accent)] animate-spin mx-auto" />
+        <p className="text-xs text-[var(--label-2)]">Verifying your personal link…</p>
       </div>
     );
   }
@@ -133,33 +134,31 @@ function RegisterFormContent() {
   if (!invite.valid) {
     const alreadyActive = invite.reason === "already_registered";
     return (
-      <div className="app-surface rounded-3xl p-6 space-y-4 text-center">
+      <div className="apple-card p-6 space-y-4 text-center">
         <div
-          className={`mx-auto h-12 w-12 rounded-2xl flex items-center justify-center ring-1 ${
-            alreadyActive
-              ? "bg-emerald-500/10 ring-emerald-400/25"
-              : "bg-amber-500/10 ring-amber-400/25"
+          className={`mx-auto h-12 w-12 rounded-2xl flex items-center justify-center ${
+            alreadyActive ? "apple-status-ok" : "apple-status-warn"
           }`}
         >
           {alreadyActive ? (
-            <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+            <CheckCircle2 className="h-5 w-5" />
           ) : (
-            <ShieldAlert className="h-5 w-5 text-amber-400" />
+            <ShieldAlert className="h-5 w-5" />
           )}
         </div>
-        <h2 className="text-base font-semibold text-white">
+        <h2 className="text-base font-semibold text-[var(--label)]">
           {alreadyActive
             ? `Account Ready${invite.displayName ? ` (${invite.displayName})` : ""}`
             : "Private Registration Closed"}
         </h2>
-        <p className="text-xs text-zinc-400 leading-relaxed">
+        <p className="text-xs text-[var(--label-2)] leading-relaxed">
           {alreadyActive
             ? "Your password is already set. Sign in with your email and password."
             : "Access is strictly limited to 3 private accounts (Rareș, Claudiu, and Mirela)."}
         </p>
         <Link
           href="/login"
-          className="w-full h-[46px] rounded-full bg-zinc-100 hover:bg-white text-[#060709] font-semibold text-sm inline-flex items-center justify-center gap-2 transition"
+          className="apple-btn-primary w-full h-[46px] text-sm inline-flex items-center justify-center gap-2"
         >
           <span>Go to Sign In</span>
           <ArrowRight className="h-4 w-4" />
@@ -170,15 +169,15 @@ function RegisterFormContent() {
 
   return (
     <div className="space-y-4">
-      <div className="app-surface rounded-3xl p-4 flex items-center gap-3">
-        <div className="h-10 w-10 rounded-2xl bg-sky-500/12 ring-1 ring-sky-400/25 flex items-center justify-center shrink-0">
-          <UserCheck className="h-5 w-5 text-sky-400" />
+      <div className="apple-card p-4 flex items-center gap-3">
+        <div className="h-10 w-10 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
+          <UserCheck className="h-5 w-5 text-[var(--accent)]" />
         </div>
         <div className="text-xs space-y-0.5">
-          <p className="font-semibold text-white">
+          <p className="font-semibold text-[var(--label)]">
             Welcome, {invite.displayName}
           </p>
-          <p className="text-zinc-400">
+          <p className="text-[var(--label-2)]">
             Create your password
             {invite.defaultCarNickname
               ? ` · opens ${invite.defaultCarNickname} first`
@@ -188,16 +187,22 @@ function RegisterFormContent() {
       </div>
 
       <form onSubmit={handleActivate} className="space-y-4">
-        <div className="app-surface rounded-3xl overflow-hidden divide-y divide-white/[0.06]">
-          <div className="flex items-center gap-3 px-4 h-[52px] opacity-70">
-            <Mail className="h-4 w-4 text-zinc-500 shrink-0" />
-            <span className="text-sm text-zinc-300 font-mono truncate">
+        <div className="apple-card overflow-hidden">
+          <div
+            className="flex items-center gap-3 px-4 h-[50px] border-b opacity-70"
+            style={{ borderColor: "var(--separator)" }}
+          >
+            <Mail className="h-4 w-4 text-[var(--label-3)] shrink-0" />
+            <span className="text-sm text-[var(--label-2)] font-mono truncate">
               {invite.email}
             </span>
           </div>
 
-          <div className="flex items-center gap-3 px-4 h-[52px] focus-within:bg-white/[0.03] transition">
-            <Lock className="h-4 w-4 text-zinc-500 shrink-0" />
+          <div
+            className="flex items-center gap-3 px-4 h-[50px] border-b focus-within:bg-[var(--surface-hover)] transition"
+            style={{ borderColor: "var(--separator)" }}
+          >
+            <Lock className="h-4 w-4 text-[var(--label-3)] shrink-0" />
             <input
               type={showPass ? "text" : "password"}
               required
@@ -207,13 +212,13 @@ function RegisterFormContent() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="New password (min 6 chars)"
               aria-label="New password"
-              className="w-full bg-transparent text-base sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none"
+              className="w-full bg-transparent text-base sm:text-sm text-[var(--label)] placeholder:text-[var(--label-3)] focus:outline-none"
             />
             <button
               type="button"
               onClick={() => setShowPass((v) => !v)}
               aria-label={showPass ? "Hide password" : "Show password"}
-              className="h-8 w-8 rounded-full hover:bg-white/[0.08] flex items-center justify-center text-zinc-500 hover:text-zinc-200 cursor-pointer shrink-0 transition"
+              className="h-8 w-8 rounded-full hover:bg-[var(--surface-2)] flex items-center justify-center text-[var(--label-3)] cursor-pointer shrink-0 transition"
             >
               {showPass ? (
                 <EyeOff className="h-4 w-4" />
@@ -223,8 +228,8 @@ function RegisterFormContent() {
             </button>
           </div>
 
-          <div className="flex items-center gap-3 px-4 h-[52px] focus-within:bg-white/[0.03] transition">
-            <Lock className="h-4 w-4 text-zinc-500 shrink-0" />
+          <div className="flex items-center gap-3 px-4 h-[50px] focus-within:bg-[var(--surface-hover)] transition">
+            <Lock className="h-4 w-4 text-[var(--label-3)] shrink-0" />
             <input
               type={showPass ? "text" : "password"}
               required
@@ -234,7 +239,7 @@ function RegisterFormContent() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Confirm password"
               aria-label="Confirm password"
-              className="w-full bg-transparent text-base sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none"
+              className="w-full bg-transparent text-base sm:text-sm text-[var(--label)] placeholder:text-[var(--label-3)] focus:outline-none"
             />
           </div>
         </div>
@@ -242,7 +247,7 @@ function RegisterFormContent() {
         {errorMsg && (
           <div
             role="alert"
-            className="rounded-2xl px-4 py-3 text-xs font-medium bg-red-500/12 ring-1 ring-red-400/25 text-red-200 text-center"
+            className="apple-status-bad rounded-2xl px-4 py-3 text-xs font-medium text-center"
           >
             {errorMsg}
           </div>
@@ -251,7 +256,7 @@ function RegisterFormContent() {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full h-[50px] rounded-full bg-sky-400 hover:bg-sky-300 active:scale-[0.98] disabled:opacity-60 text-[#060709] font-semibold text-[15px] flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition cursor-pointer"
+          className="apple-btn-primary w-full h-[50px] text-[15px] flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer shadow-sm"
         >
           {submitting ? (
             <>
@@ -272,24 +277,19 @@ function RegisterFormContent() {
 
 export default function RegisterPage() {
   return (
-    <div className="min-h-screen bg-[#060709] text-zinc-100 flex flex-col items-center justify-center px-5 py-12 relative overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10"
-        style={{
-          background:
-            "radial-gradient(520px 320px at 50% -10%, rgba(56,189,248,0.14), transparent 72%), radial-gradient(420px 260px at 85% 95%, rgba(52,211,153,0.06), transparent 70%)",
-        }}
-      />
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--label)] flex flex-col items-center justify-center px-5 py-12 relative">
+      <div className="fixed top-4 right-4 z-10 safe-pt">
+        <ThemeIconButton />
+      </div>
 
-      <div className="w-full max-w-[390px] anim-enter space-y-7">
+      <div className="w-full max-w-[380px] anim-enter space-y-7">
         <div className="flex flex-col items-center text-center space-y-3">
           <BrandLogo className="h-14 w-14" />
           <div className="space-y-1">
-            <h1 className="text-[22px] font-bold tracking-tight text-white">
+            <h1 className="text-[22px] font-bold tracking-tight text-[var(--label)]">
               Account Setup
             </h1>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-[var(--label-2)]">
               Miracol AutoLog · Private 3-Car Vault
             </p>
           </div>
@@ -297,7 +297,7 @@ export default function RegisterPage() {
 
         <Suspense
           fallback={
-            <div className="app-surface rounded-3xl p-8 text-center text-xs text-zinc-400">
+            <div className="apple-card p-8 text-center text-xs text-[var(--label-2)]">
               Loading invitation…
             </div>
           }

@@ -48,6 +48,7 @@ import {
 } from "@/lib/format";
 import { BrandLogo } from "@/components/BrandLogo";
 import { AnimatedSheet } from "@/components/AnimatedSheet";
+import { ThemeSegmentedToggle } from "@/components/ThemeProvider";
 import { ScannerModal } from "@/components/ScannerModal";
 import { CarSettingsModal } from "@/components/CarSettingsModal";
 import {
@@ -325,15 +326,13 @@ export function GarageDashboard({
       const carServices = serviceRecords.filter((s) => s.car_id === car.id);
 
       let spentRon = 0;
-      let spentEur = 0;
       for (const s of carServices) {
-        if (s.currency === "EUR") spentEur += Number(s.total_cost || 0);
-        else spentRon += Number(s.total_cost || 0);
+        if (s.currency !== "EUR") spentRon += Number(s.total_cost || 0);
       }
       for (const c of complianceItems) {
-        if (c.car_id !== car.id) continue;
-        if (c.currency === "EUR") spentEur += Number(c.cost_amount || 0);
-        else spentRon += Number(c.cost_amount || 0);
+        if (c.car_id === car.id && c.currency !== "EUR") {
+          spentRon += Number(c.cost_amount || 0);
+        }
       }
 
       const docs = CORE_COMPLIANCE_TYPES.map((typeKey) => {
@@ -356,7 +355,6 @@ export function GarageDashboard({
         ownerName: owner?.display_name ?? null,
         avatarUrl: carAvatarUrls[car.id] ?? null,
         spentRon,
-        spentEur,
         docs,
         trackedCount: docs.filter((d) => d.item !== null).length,
         health,
@@ -393,12 +391,7 @@ export function GarageDashboard({
 
   const urgentFleetAlerts = useMemo(() => {
     const carMap = new Map(cars.map((c) => [c.id, c]));
-    const alerts: {
-      id: string;
-      car: CarRow;
-      title: string;
-      days: number;
-    }[] = [];
+    const alerts: { id: string; car: CarRow; title: string; days: number }[] = [];
 
     for (const c of complianceItems) {
       if (!c.is_active) continue;
@@ -408,12 +401,7 @@ export function GarageDashboard({
       if (!car) continue;
       const meta =
         COMPLIANCE_META[c.item_type as ComplianceType] ?? COMPLIANCE_META.other;
-      alerts.push({
-        id: `comp-${c.id}`,
-        car,
-        title: meta.shortLabel,
-        days: d,
-      });
+      alerts.push({ id: `comp-${c.id}`, car, title: meta.shortLabel, days: d });
     }
 
     alerts.sort((a, b) => a.days - b.days);
@@ -433,7 +421,11 @@ export function GarageDashboard({
 
   const pushState = useBrowserNotifications(currentMember.id, urgentAlertItems);
 
-  const buildTimeline = (scope: "car" | "fleet", filter: "all" | "service" | "compliance", query: string) => {
+  const buildTimeline = (
+    scope: "car" | "fleet",
+    filter: "all" | "service" | "compliance",
+    query: string
+  ) => {
     const carMap = new Map(cars.map((c) => [c.id, c]));
     const scopedIds =
       scope === "fleet"
@@ -525,33 +517,36 @@ export function GarageDashboard({
       return (
         <div
           key={entryKey}
-          className="px-4 sm:px-5 py-3.5 space-y-2.5 transition hover:bg-white/[0.02]"
+          className="px-4 sm:px-5 py-3.5 space-y-2.5 transition hover:bg-[var(--surface-hover)]"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
-              <div className="h-9 w-9 rounded-2xl bg-sky-500/12 ring-1 ring-sky-400/20 flex items-center justify-center shrink-0 mt-0.5">
-                <Wrench className="h-4 w-4 text-sky-400" />
+              <div
+                className="h-9 w-9 rounded-[12px] flex items-center justify-center shrink-0 mt-0.5"
+                style={{ backgroundColor: "var(--accent-soft)" }}
+              >
+                <Wrench className="h-4 w-4 text-[var(--accent)]" />
               </div>
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {showCarTag && (
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-white/[0.06] text-zinc-200">
+                    <span className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--surface-2)] text-[var(--label)]">
                       {entry.car.nickname}
                     </span>
                   )}
                   <span
-                    className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${cat.badgeClass}`}
+                    className={`text-[10.5px] font-medium px-2 py-0.5 rounded-full ${cat.badgeClass}`}
                   >
                     {cat.label}
                   </span>
                 </div>
-                <p className="text-[13.5px] font-semibold text-white leading-snug">
+                <p className="text-[14px] font-semibold text-[var(--label)] leading-snug">
                   {s.title}
                 </p>
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-zinc-400 tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] text-[var(--label-2)] tabular-nums">
                   <span>{formatDateRo(s.service_date)}</span>
                   {s.odometer_km > 0 && (
-                    <span className="text-zinc-300">
+                    <span className="font-medium text-[var(--label)]">
                       {formatKm(s.odometer_km)}
                     </span>
                   )}
@@ -563,7 +558,7 @@ export function GarageDashboard({
             </div>
 
             <div className="text-right shrink-0 space-y-1.5">
-              <p className="text-[13.5px] font-semibold tabular-nums text-white whitespace-nowrap">
+              <p className="text-[14px] font-semibold tabular-nums text-[var(--label)] whitespace-nowrap">
                 {formatMoney(s.total_cost, s.currency)}
               </p>
               <div className="flex items-center justify-end gap-1">
@@ -572,9 +567,9 @@ export function GarageDashboard({
                     type="button"
                     onClick={() => toggleExpanded(entryKey)}
                     aria-expanded={expanded}
-                    className="h-7 px-2 rounded-full bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300 inline-flex items-center gap-1 cursor-pointer transition"
+                    className="apple-btn-secondary h-7 px-2.5 text-[11px] inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <FileText className="h-3 w-3 text-sky-400" />
+                    <FileText className="h-3 w-3 text-[var(--accent)]" />
                     <span className="tabular-nums">{items.length || "Text"}</span>
                     {expanded ? (
                       <ChevronUp className="h-3 w-3" />
@@ -587,7 +582,7 @@ export function GarageDashboard({
                   type="button"
                   onClick={() => deleteRecord("service", s.id)}
                   aria-label="Delete service record"
-                  className="h-7 w-7 rounded-full hover:bg-red-500/15 flex items-center justify-center text-zinc-500 hover:text-red-400 cursor-pointer transition"
+                  className="h-7 w-7 rounded-full hover:bg-[var(--red-soft)] flex items-center justify-center text-[var(--label-3)] hover:text-[var(--red)] cursor-pointer transition"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -596,7 +591,7 @@ export function GarageDashboard({
           </div>
 
           {s.notes && (
-            <p className="text-xs text-zinc-400 leading-relaxed pl-12">
+            <p className="text-[12px] text-[var(--label-2)] leading-relaxed pl-12">
               {s.notes}
             </p>
           )}
@@ -604,20 +599,23 @@ export function GarageDashboard({
           {expanded && (
             <div className="pl-0 sm:pl-12 space-y-2.5">
               {items.length > 0 && (
-                <div className="rounded-2xl bg-[#171a21] ring-1 ring-white/[0.06] divide-y divide-white/[0.05] overflow-hidden">
+                <div className="apple-inset overflow-hidden divide-y" style={{ borderColor: "var(--separator)" }}>
                   {items.map((it, idx) => (
                     <div
                       key={idx}
                       className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                      style={{ borderColor: "var(--separator)" }}
                     >
                       <div className="min-w-0">
-                        <p className="text-zinc-100 truncate">{it.name}</p>
-                        <p className="text-[10.5px] text-zinc-500 capitalize font-mono">
+                        <p className="text-[var(--label)] font-medium truncate">
+                          {it.name}
+                        </p>
+                        <p className="text-[10.5px] text-[var(--label-3)] capitalize font-mono">
                           {it.category || "part"}
                           {it.part_code ? ` · ${it.part_code}` : ""}
                         </p>
                       </div>
-                      <span className="tabular-nums text-zinc-200 shrink-0 font-medium">
+                      <span className="tabular-nums text-[var(--label)] shrink-0 font-semibold">
                         {formatMoney(it.total ?? 0, s.currency)}
                       </span>
                     </div>
@@ -626,7 +624,7 @@ export function GarageDashboard({
               )}
 
               {s.extracted_text && (
-                <pre className="whitespace-pre-wrap text-[11px] font-mono text-zinc-300 bg-[#171a21] ring-1 ring-white/[0.06] rounded-2xl p-3.5 overflow-x-auto leading-relaxed">
+                <pre className="whitespace-pre-wrap text-[11px] font-mono text-[var(--label-2)] apple-inset p-3.5 overflow-x-auto leading-relaxed">
                   {s.extracted_text}
                 </pre>
               )}
@@ -647,39 +645,42 @@ export function GarageDashboard({
     return (
       <div
         key={entryKey}
-        className="px-4 sm:px-5 py-3.5 space-y-2.5 transition hover:bg-white/[0.02]"
+        className="px-4 sm:px-5 py-3.5 space-y-2.5 transition hover:bg-[var(--surface-hover)]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="h-9 w-9 rounded-2xl bg-emerald-500/12 ring-1 ring-emerald-400/20 flex items-center justify-center shrink-0 mt-0.5">
-              <ShieldCheck className="h-4 w-4 text-emerald-400" />
+            <div
+              className="h-9 w-9 rounded-[12px] flex items-center justify-center shrink-0 mt-0.5"
+              style={{ backgroundColor: "var(--green-soft)" }}
+            >
+              <ShieldCheck className="h-4 w-4 text-[var(--green)]" />
             </div>
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 {showCarTag && (
-                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-white/[0.06] text-zinc-200">
+                  <span className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--surface-2)] text-[var(--label)]">
                     {entry.car.nickname}
                   </span>
                 )}
-                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-white/[0.06] text-zinc-200">
+                <span className="text-[10.5px] font-semibold uppercase px-2 py-0.5 rounded-full bg-[var(--surface-2)] text-[var(--label)]">
                   {meta.shortLabel}
                 </span>
                 {c.is_active ? (
                   <span
-                    className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${tone.pillClass}`}
+                    className={`text-[10.5px] font-medium px-2 py-0.5 rounded-full ${tone.pillClass}`}
                   >
                     {tone.label}
                   </span>
                 ) : (
-                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 text-zinc-500 ring-1 ring-white/[0.06]">
+                  <span className="apple-status-muted text-[10.5px] font-medium px-2 py-0.5 rounded-full">
                     Archived
                   </span>
                 )}
               </div>
-              <p className="text-[13.5px] font-semibold text-white leading-snug">
+              <p className="text-[14px] font-semibold text-[var(--label)] leading-snug">
                 {c.title}
               </p>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-zinc-400 tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] text-[var(--label-2)] tabular-nums">
                 <span>Exp {formatDateRo(c.expires_at)}</span>
                 {c.provider && (
                   <span className="truncate">
@@ -692,7 +693,7 @@ export function GarageDashboard({
 
           <div className="text-right shrink-0 space-y-1.5">
             {c.cost_amount > 0 && (
-              <p className="text-[13.5px] font-semibold tabular-nums text-white whitespace-nowrap">
+              <p className="text-[14px] font-semibold tabular-nums text-[var(--label)] whitespace-nowrap">
                 {formatMoney(c.cost_amount, c.currency)}
               </p>
             )}
@@ -702,9 +703,9 @@ export function GarageDashboard({
                   type="button"
                   onClick={() => toggleExpanded(entryKey)}
                   aria-expanded={expanded}
-                  className="h-7 px-2 rounded-full bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-sky-300 inline-flex items-center gap-1 cursor-pointer transition"
+                  className="apple-btn-secondary h-7 px-2.5 text-[11px] inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <FileText className="h-3 w-3" />
+                  <FileText className="h-3 w-3 text-[var(--accent)]" />
                   <span>Text</span>
                   {expanded ? (
                     <ChevronUp className="h-3 w-3" />
@@ -717,7 +718,7 @@ export function GarageDashboard({
                 type="button"
                 onClick={() => deleteRecord("compliance", c.id)}
                 aria-label="Delete compliance record"
-                className="h-7 w-7 rounded-full hover:bg-red-500/15 flex items-center justify-center text-zinc-500 hover:text-red-400 cursor-pointer transition"
+                className="h-7 w-7 rounded-full hover:bg-[var(--red-soft)] flex items-center justify-center text-[var(--label-3)] hover:text-[var(--red)] cursor-pointer transition"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -727,7 +728,7 @@ export function GarageDashboard({
 
         {expanded && c.extracted_text && (
           <div className="pl-0 sm:pl-12">
-            <pre className="whitespace-pre-wrap text-[11px] font-mono text-zinc-300 bg-[#171a21] ring-1 ring-white/[0.06] rounded-2xl p-3.5 overflow-x-auto leading-relaxed">
+            <pre className="whitespace-pre-wrap text-[11px] font-mono text-[var(--label-2)] apple-inset p-3.5 overflow-x-auto leading-relaxed">
               {c.extracted_text}
             </pre>
           </div>
@@ -739,47 +740,47 @@ export function GarageDashboard({
   function renderKpiStrip(st: ReturnType<typeof computeStats>, isFleet: boolean) {
     return (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="app-surface rounded-2xl p-4 space-y-1.5">
-          <div className="flex items-center justify-between text-[11.5px] font-medium text-zinc-400">
+        <div className="apple-card p-4 space-y-1.5">
+          <div className="flex items-center justify-between text-[12px] font-medium text-[var(--label-2)]">
             <span>Total Spend</span>
-            <Wallet className="h-4 w-4 text-sky-400" />
+            <Wallet className="h-4 w-4 text-[var(--accent)]" />
           </div>
-          <p className="text-[19px] font-bold tracking-tight tabular-nums text-white leading-none pt-0.5">
+          <p className="text-[20px] font-bold tracking-tight tabular-nums text-[var(--label)] leading-none pt-0.5">
             {formatMoney(st.totalRon, "RON")}
           </p>
-          <p className="text-[11px] text-zinc-500 tabular-nums">
+          <p className="text-[11.5px] text-[var(--label-3)] tabular-nums">
             {st.extraEur > 0
               ? `+ ${formatMoney(st.extraEur, "EUR")}`
               : `${st.serviceCount + st.complianceCount} items`}
           </p>
         </div>
 
-        <div className="app-surface rounded-2xl p-4 space-y-1.5">
-          <div className="flex items-center justify-between text-[11.5px] font-medium text-zinc-400">
+        <div className="apple-card p-4 space-y-1.5">
+          <div className="flex items-center justify-between text-[12px] font-medium text-[var(--label-2)]">
             <span>Service</span>
-            <Wrench className="h-4 w-4 text-emerald-400" />
+            <Wrench className="h-4 w-4 text-[var(--green)]" />
           </div>
-          <p className="text-[19px] font-bold tracking-tight tabular-nums text-white leading-none pt-0.5">
+          <p className="text-[20px] font-bold tracking-tight tabular-nums text-[var(--label)] leading-none pt-0.5">
             {formatMoney(st.serviceRon, "RON")}
           </p>
-          <p className="text-[11px] text-zinc-500 tabular-nums">
+          <p className="text-[11.5px] text-[var(--label-3)] tabular-nums">
             {st.serviceCount} {st.serviceCount === 1 ? "visit" : "visits"}
           </p>
         </div>
 
-        <div className="app-surface rounded-2xl p-4 space-y-1.5">
-          <div className="flex items-center justify-between text-[11.5px] font-medium text-zinc-400">
+        <div className="apple-card p-4 space-y-1.5">
+          <div className="flex items-center justify-between text-[12px] font-medium text-[var(--label-2)]">
             <span>Legal &amp; Tax</span>
-            <ShieldCheck className="h-4 w-4 text-amber-400" />
+            <ShieldCheck className="h-4 w-4 text-[var(--orange)]" />
           </div>
-          <p className="text-[19px] font-bold tracking-tight tabular-nums text-white leading-none pt-0.5">
+          <p className="text-[20px] font-bold tracking-tight tabular-nums text-[var(--label)] leading-none pt-0.5">
             {st.complianceRon > 0
               ? formatMoney(st.complianceRon, "RON")
               : st.complianceEur > 0
               ? formatMoney(st.complianceEur, "EUR")
               : formatMoney(0, "RON")}
           </p>
-          <p className="text-[11px] text-zinc-500 tabular-nums">
+          <p className="text-[11.5px] text-[var(--label-3)] tabular-nums">
             {st.complianceRon > 0 && st.complianceEur > 0
               ? `+ ${formatMoney(st.complianceEur, "EUR")}`
               : `${st.complianceCount} active ${
@@ -788,17 +789,17 @@ export function GarageDashboard({
           </p>
         </div>
 
-        <div className="app-surface rounded-2xl p-4 space-y-1.5">
-          <div className="flex items-center justify-between text-[11.5px] font-medium text-zinc-400">
+        <div className="apple-card p-4 space-y-1.5">
+          <div className="flex items-center justify-between text-[12px] font-medium text-[var(--label-2)]">
             <span>Next Revision</span>
-            <Calendar className="h-4 w-4 text-violet-400" />
+            <Calendar className="h-4 w-4 text-[var(--accent)]" />
           </div>
           {st.nextDueKm || st.nextDueDate ? (
             <>
-              <p className="text-[19px] font-bold tracking-tight tabular-nums text-white leading-none pt-0.5">
+              <p className="text-[20px] font-bold tracking-tight tabular-nums text-[var(--label)] leading-none pt-0.5">
                 {st.nextDueKm ? formatKm(st.nextDueKm) : formatDateRo(st.nextDueDate)}
               </p>
-              <p className="text-[11px] text-zinc-500 tabular-nums truncate">
+              <p className="text-[11.5px] text-[var(--label-3)] tabular-nums truncate">
                 {isFleet && st.nextDueCarNickname
                   ? `${st.nextDueCarNickname} · ${formatDateRo(st.nextDueDate)}`
                   : st.nextDueKm && activeCar?.current_km
@@ -810,10 +811,12 @@ export function GarageDashboard({
             </>
           ) : (
             <>
-              <p className="text-[15px] font-semibold text-zinc-400 leading-none pt-1">
+              <p className="text-[15px] font-semibold text-[var(--label-2)] leading-none pt-1">
                 Not set
               </p>
-              <p className="text-[11px] text-zinc-500">Scan invoice to track</p>
+              <p className="text-[11.5px] text-[var(--label-3)]">
+                Scan invoice to track
+              </p>
             </>
           )}
         </div>
@@ -829,49 +832,42 @@ export function GarageDashboard({
       : "Fleet";
 
   return (
-    <div className="min-h-screen bg-[#060709] text-zinc-100 flex">
-      {/* Subtle Ambient Cockpit Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10"
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--label)] flex transition-colors duration-200">
+      {/* ─── APPLE macOS / iPadOS STYLE LEFT SIDEBAR ─── */}
+      <aside
+        className="hidden md:flex md:flex-col w-[252px] shrink-0 sticky top-0 h-screen border-r p-4 gap-5"
         style={{
-          background:
-            "radial-gradient(640px 300px at 20% -8%, rgba(56,189,248,0.08), transparent 70%), radial-gradient(520px 260px at 90% 5%, rgba(52,211,153,0.045), transparent 70%)",
+          backgroundColor: "var(--sidebar-bg)",
+          borderColor: "var(--separator)",
         }}
-      />
-
-      {/* ─── DESKTOP & TABLET PINNED LEFT SIDEBAR ─── */}
-      <aside className="hidden md:flex md:flex-col w-[248px] shrink-0 sticky top-0 h-screen border-r border-white/[0.06] bg-[#090a0d] p-4 gap-5">
-        {/* Brand */}
+      >
         <div className="flex items-center gap-2.5 px-1.5 pt-1">
           <BrandLogo className="h-9 w-9 shrink-0" />
           <div className="min-w-0">
-            <p className="text-[14px] font-semibold tracking-tight text-white truncate">
+            <p className="text-[14px] font-bold tracking-tight text-[var(--label)] truncate">
               Miracol AutoLog
             </p>
-            <p className="text-[11px] text-zinc-500 truncate">
+            <p className="text-[11px] text-[var(--label-3)] truncate">
               3-Car AI Vault
             </p>
           </div>
         </div>
 
-        {/* Primary Action CTA */}
         <button
           type="button"
           onClick={() => setScannerState({ open: true, mode: "scan" })}
-          className="h-10 w-full rounded-full bg-sky-400 hover:bg-sky-300 active:scale-[0.98] text-[#060709] text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(56,189,248,0.22)] cursor-pointer transition"
+          className="apple-btn-primary h-10 w-full text-[13px] inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer"
         >
           <Sparkles className="h-4 w-4" />
           <span>Scan Document</span>
         </button>
 
-        {/* Primary Navigation */}
-        <nav aria-label="Sidebar navigation" className="space-y-1">
+        <nav aria-label="Sidebar navigation" className="space-y-0.5">
           {(
             [
               ["garage", "Garage", Car],
               ["history", "History", Clock],
-              ["fleet", "Fleet Overview", LayoutGrid],
+              ["fleet", "Fleet", LayoutGrid],
             ] as const
           ).map(([tabKey, label, Icon]) => {
             const active = activeTab === tabKey;
@@ -880,24 +876,25 @@ export function GarageDashboard({
                 key={tabKey}
                 type="button"
                 onClick={() => switchTab(tabKey)}
-                className={`w-full h-9 px-3 rounded-xl text-[13px] font-medium flex items-center gap-2.5 cursor-pointer transition ${
+                className={`w-full h-9 px-3 rounded-xl text-[13.5px] font-medium flex items-center gap-2.5 cursor-pointer transition ${
                   active
-                    ? "bg-white/[0.09] text-white"
-                    : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
+                    ? "bg-[var(--accent-soft)] text-[var(--accent)] font-semibold"
+                    : "text-[var(--label-2)] hover:text-[var(--label)] hover:bg-[var(--surface-2)]"
                 }`}
               >
-                <Icon
-                  className={`h-4 w-4 ${active ? "text-sky-400" : "text-zinc-500"}`}
-                />
+                <Icon className="h-4 w-4 shrink-0" />
                 <span>{label}</span>
               </button>
             );
           })}
         </nav>
 
-        {/* Quick-Jump Vehicles List */}
-        <div className="space-y-1.5 pt-2 border-t border-white/[0.06] flex-1 overflow-y-auto no-scrollbar">
-          <p className="px-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-500">
+        {/* Vehicles Quick Jump */}
+        <div
+          className="space-y-1.5 pt-3 border-t flex-1 overflow-y-auto no-scrollbar"
+          style={{ borderColor: "var(--separator)" }}
+        >
+          <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--label-3)]">
             Vehicles
           </p>
           {cars.map((car) => {
@@ -911,11 +908,12 @@ export function GarageDashboard({
                 onClick={() => openCar(car.id)}
                 className={`w-full p-2 rounded-2xl flex items-center gap-2.5 cursor-pointer transition ${
                   isSelected
-                    ? "bg-white/[0.09] ring-1 ring-white/[0.08]"
-                    : "hover:bg-white/[0.04]"
+                    ? "bg-[var(--surface)]"
+                    : "hover:bg-[var(--surface-2)]"
                 }`}
+                style={isSelected ? { boxShadow: "var(--shadow-card)" } : undefined}
               >
-                <div className="h-9 w-12 rounded-lg bg-[#171a21] overflow-hidden flex items-center justify-center shrink-0">
+                <div className="h-9 w-12 rounded-lg bg-[var(--surface-2)] overflow-hidden flex items-center justify-center shrink-0">
                   {avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -926,26 +924,28 @@ export function GarageDashboard({
                   ) : (
                     <Car
                       className="h-4 w-4"
-                      style={{ color: car.accent_color || "#38bdf8" }}
+                      style={{ color: car.accent_color || "var(--accent)" }}
                     />
                   )}
                 </div>
                 <div className="min-w-0 flex-1 text-left">
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="text-[12.5px] font-semibold text-zinc-100 truncate">
+                    <span className="text-[13px] font-semibold text-[var(--label)] truncate">
                       {car.nickname}
                     </span>
                     <span
-                      className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                        health === "expired"
-                          ? "bg-red-400"
-                          : health === "soon"
-                          ? "bg-amber-400"
-                          : "bg-emerald-400"
-                      }`}
+                      className="h-2 w-2 rounded-full shrink-0"
+                      style={{
+                        backgroundColor:
+                          health === "expired"
+                            ? "var(--red)"
+                            : health === "soon"
+                            ? "var(--orange)"
+                            : "var(--green)",
+                      }}
                     />
                   </div>
-                  <p className="text-[10.5px] font-mono text-zinc-500 truncate">
+                  <p className="text-[10.5px] font-mono text-[var(--label-3)] truncate">
                     {car.license_plate || "NO PLATE"}
                   </p>
                 </div>
@@ -954,50 +954,69 @@ export function GarageDashboard({
           })}
         </div>
 
-        {/* Bottom Utility & Account */}
-        <div className="space-y-1.5 pt-3 border-t border-white/[0.06]">
-          <button
-            type="button"
-            onClick={() => {
-              pushState.clearFeedback();
-              pushState.setSheetOpen(true);
-            }}
-            className="w-full h-9 px-3 rounded-xl text-[12.5px] font-medium text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] flex items-center justify-between cursor-pointer transition"
-          >
-            <span className="inline-flex items-center gap-2.5">
-              <Bell className="h-4 w-4 text-zinc-500" />
-              <span>Alerts &amp; App</span>
-            </span>
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                pushState.isActive
-                  ? "bg-emerald-400"
-                  : pushState.permission === "denied"
-                  ? "bg-amber-400"
-                  : "bg-sky-400"
-              }`}
-            />
-          </button>
+        {/* Bottom Appearance + Account */}
+        <div
+          className="space-y-2.5 pt-3 border-t"
+          style={{ borderColor: "var(--separator)" }}
+        >
+          <ThemeSegmentedToggle />
 
-          <button
-            type="button"
-            onClick={() => setSettingsModal({ open: true, tab: "family" })}
-            className="w-full h-9 px-3 rounded-xl text-[12.5px] font-medium text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] flex items-center gap-2.5 cursor-pointer transition"
-          >
-            <Users className="h-4 w-4 text-zinc-500" />
-            <span>Users &amp; Digests</span>
-          </button>
+          <div className="space-y-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                pushState.clearFeedback();
+                pushState.setSheetOpen(true);
+              }}
+              className="w-full h-9 px-3 rounded-xl text-[13px] font-medium text-[var(--label-2)] hover:text-[var(--label)] hover:bg-[var(--surface-2)] flex items-center justify-between cursor-pointer transition"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <Bell className="h-4 w-4" />
+                <span>Alerts &amp; App</span>
+              </span>
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{
+                  backgroundColor: pushState.isActive
+                    ? "var(--green)"
+                    : pushState.permission === "denied"
+                    ? "var(--orange)"
+                    : "var(--accent)",
+                }}
+              />
+            </button>
 
-          <div className="mt-2 p-2 rounded-2xl bg-white/[0.03] ring-1 ring-white/[0.05] flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setSettingsModal({ open: true, tab: "family" })}
+              className="w-full h-9 px-3 rounded-xl text-[13px] font-medium text-[var(--label-2)] hover:text-[var(--label)] hover:bg-[var(--surface-2)] flex items-center gap-2.5 cursor-pointer transition"
+            >
+              <Users className="h-4 w-4" />
+              <span>Users &amp; Digests</span>
+            </button>
+          </div>
+
+          <div
+            className="p-2 rounded-2xl bg-[var(--surface)] flex items-center justify-between gap-2"
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-8 w-8 rounded-full bg-sky-500/18 ring-1 ring-sky-400/30 text-sky-300 text-xs font-bold flex items-center justify-center shrink-0">
+              <div
+                className="h-8 w-8 rounded-full text-xs font-bold flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: "var(--accent-soft)",
+                  color: "var(--accent)",
+                }}
+              >
                 {memberInitial}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-white truncate">
+                <p className="text-xs font-semibold text-[var(--label)] truncate">
                   {currentMember.display_name}
                 </p>
-                <p className="text-[10px] text-zinc-500 truncate">{userEmail}</p>
+                <p className="text-[10.5px] text-[var(--label-3)] truncate">
+                  {userEmail}
+                </p>
               </div>
             </div>
             <form action="/auth/signout" method="post">
@@ -1005,7 +1024,7 @@ export function GarageDashboard({
                 type="submit"
                 aria-label="Sign out"
                 title="Sign out"
-                className="h-8 w-8 rounded-full hover:bg-white/[0.08] flex items-center justify-center text-zinc-500 hover:text-red-300 cursor-pointer transition"
+                className="h-8 w-8 rounded-full hover:bg-[var(--red-soft)] flex items-center justify-center text-[var(--label-3)] hover:text-[var(--red)] cursor-pointer transition"
               >
                 <LogOut className="h-3.5 w-3.5" />
               </button>
@@ -1016,11 +1035,14 @@ export function GarageDashboard({
 
       {/* ─── MAIN CONTENT AREA ─── */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Clean iOS Mobile Top Header */}
-        <header className="md:hidden sticky top-0 z-30 h-14 px-4 flex items-center justify-between gap-3 border-b border-white/[0.06] app-glass safe-pt">
+        {/* Mobile Apple Navigation Bar */}
+        <header
+          className="md:hidden sticky top-0 z-30 h-14 px-4 flex items-center justify-between gap-3 border-b apple-glass safe-pt"
+          style={{ borderColor: "var(--separator)" }}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             <BrandLogo className="h-8 w-8 shrink-0" />
-            <span className="text-[17px] font-bold tracking-tight text-white truncate">
+            <span className="text-[18px] font-bold tracking-tight text-[var(--label)] truncate">
               {pageTitle}
             </span>
           </div>
@@ -1030,8 +1052,12 @@ export function GarageDashboard({
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              aria-label="Account and settings menu"
-              className="h-9 w-9 rounded-full bg-sky-500/18 ring-1 ring-sky-400/30 text-sky-300 text-xs font-bold flex items-center justify-center cursor-pointer active:scale-95 transition"
+              aria-label="Account and appearance menu"
+              className="h-9 w-9 rounded-full text-xs font-bold flex items-center justify-center cursor-pointer active:scale-95 transition"
+              style={{
+                backgroundColor: "var(--accent-soft)",
+                color: "var(--accent)",
+              }}
             >
               {memberInitial}
             </button>
@@ -1039,20 +1065,20 @@ export function GarageDashboard({
         </header>
 
         <main className="w-full max-w-5xl mx-auto px-4 md:px-8 pt-4 md:pt-7 pb-32 md:pb-12 space-y-5 md:space-y-6">
-          {/* Dismissible Notification / Install Pill Banner */}
+          {/* Dismissible Notification / Install Banner */}
           <div className="anim-enter" style={{ animationDelay: "15ms" }}>
             <BrowserNotificationPopup state={pushState} />
           </div>
 
-          {/* Calm Expiring-Soon Strip */}
+          {/* Upcoming Renewals Strip */}
           {urgentFleetAlerts.length > 0 && (
             <div
-              className="anim-enter rounded-2xl bg-[#14120e] ring-1 ring-amber-400/20 border-l-2 border-l-amber-400 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              className="anim-enter apple-status-warn rounded-2xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
               style={{ animationDelay: "30ms" }}
             >
               <div className="flex items-center gap-2 shrink-0">
-                <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
-                <span className="text-xs font-semibold text-amber-200">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span className="text-xs font-semibold">
                   {urgentFleetAlerts.length}{" "}
                   {urgentFleetAlerts.length === 1 ? "renewal" : "renewals"} soon
                 </span>
@@ -1063,10 +1089,10 @@ export function GarageDashboard({
                     key={a.id}
                     type="button"
                     onClick={() => openCar(a.car.id)}
-                    className="shrink-0 text-[11.5px] px-3 py-1 rounded-full bg-white/[0.05] hover:bg-white/[0.1] text-zinc-200 cursor-pointer transition tabular-nums"
+                    className="shrink-0 text-[11.5px] font-medium px-3 py-1 rounded-full bg-[var(--surface)] text-[var(--label)] cursor-pointer transition tabular-nums"
                   >
                     <strong>{a.car.nickname}</strong> · {a.title}{" "}
-                    <span className="text-amber-300 font-semibold ml-1">
+                    <span className="font-semibold ml-1 text-[var(--orange)]">
                       {a.days < 0
                         ? `${Math.abs(a.days)}d late`
                         : a.days === 0
@@ -1079,10 +1105,10 @@ export function GarageDashboard({
             </div>
           )}
 
-          {/* ═══ TAB 1: GARAGE (Active Vehicle Focus) ═══ */}
+          {/* ═══ TAB 1: GARAGE ═══ */}
           {activeTab === "garage" && activeCar && (
             <div key={`garage-${activeCar.id}`} className="space-y-5 md:space-y-6">
-              {/* Mobile Pill Car Switcher (Desktop uses Left Sidebar) */}
+              {/* Mobile Segmented Car Pills */}
               <div className="md:hidden -mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar">
                 {cars.map((car) => {
                   const selected = car.id === activeCar.id;
@@ -1092,20 +1118,24 @@ export function GarageDashboard({
                       key={car.id}
                       type="button"
                       onClick={() => openCar(car.id)}
-                      className={`shrink-0 h-10 px-4 rounded-full text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer transition active:scale-[0.97] ${
+                      className={`shrink-0 h-9 px-4 rounded-full text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer transition active:scale-[0.97] ${
                         selected
-                          ? "bg-white text-[#060709] shadow-sm"
-                          : "bg-[#101216] text-zinc-300 ring-1 ring-white/[0.08]"
+                          ? "bg-[var(--accent)] text-white shadow-sm"
+                          : "bg-[var(--surface)] text-[var(--label-2)]"
                       }`}
+                      style={selected ? undefined : { boxShadow: "var(--shadow-card)" }}
                     >
                       <span
-                        className={`h-2 w-2 rounded-full ${
-                          health === "expired"
-                            ? "bg-red-400"
+                        className="h-2 w-2 rounded-full"
+                        style={{
+                          backgroundColor: selected
+                            ? "#ffffff"
+                            : health === "expired"
+                            ? "var(--red)"
                             : health === "soon"
-                            ? "bg-amber-400"
-                            : "bg-emerald-400"
-                        }`}
+                            ? "var(--orange)"
+                            : "var(--green)",
+                        }}
                       />
                       <span>{car.nickname}</span>
                     </button>
@@ -1113,17 +1143,17 @@ export function GarageDashboard({
                 })}
               </div>
 
-              {/* Full-Bleed Cinematic Vehicle Hero */}
-              <section className="anim-car-swap app-surface-elevated rounded-3xl overflow-hidden">
+              {/* Apple-Style Hero Card */}
+              <section className="anim-car-swap apple-card-elevated overflow-hidden">
                 <div
-                  className="relative h-44 sm:h-52 w-full overflow-hidden flex items-center justify-center"
+                  className="relative h-44 sm:h-56 w-full overflow-hidden flex items-center justify-center"
                   style={
                     carAvatarUrls[activeCar.id]
                       ? undefined
                       : {
-                          background: `radial-gradient(380px 180px at 50% 42%, ${
-                            activeCar.accent_color || "#38bdf8"
-                          }2c, #0a0b0e 78%)`,
+                          background: `linear-gradient(135deg, ${
+                            activeCar.accent_color || "#007aff"
+                          }22, var(--surface-2) 65%)`,
                         }
                   }
                 >
@@ -1136,38 +1166,38 @@ export function GarageDashboard({
                     />
                   ) : (
                     <Car
-                      className="h-16 w-16 opacity-80 -mt-5"
-                      style={{ color: activeCar.accent_color || "#38bdf8" }}
+                      className="h-16 w-16 opacity-75 -mt-4"
+                      style={{ color: activeCar.accent_color || "var(--accent)" }}
                     />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#101216] via-[#101216]/30 to-black/15" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
 
                   <button
                     type="button"
                     onClick={() => setSettingsModal({ open: true, tab: "car" })}
-                    className="absolute top-3.5 right-3.5 h-8 px-3 rounded-full bg-black/50 hover:bg-black/70 backdrop-blur-md ring-1 ring-white/15 text-[11.5px] font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition active:scale-[0.97]"
+                    className="absolute top-3.5 right-3.5 h-8 px-3 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md text-[12px] font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition active:scale-[0.97]"
                   >
                     <Camera className="h-3.5 w-3.5" />
-                    <span>Edit Car</span>
+                    <span>Edit</span>
                   </button>
 
-                  <div className="absolute bottom-3.5 left-4 right-4 sm:left-5 sm:right-5 flex items-end justify-between gap-3">
+                  <div className="absolute bottom-4 left-4 right-4 sm:left-6 sm:right-6 flex items-end justify-between gap-3">
                     <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h1 className="text-[26px] sm:text-3xl font-bold tracking-tight text-white leading-none">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-white leading-none drop-shadow-sm">
                           {activeCar.nickname}
                         </h1>
-                        <span className="inline-flex items-center rounded-md overflow-hidden ring-1 ring-white/20 font-mono text-[10px] font-bold">
+                        <span className="inline-flex items-center rounded-md overflow-hidden font-mono text-[10.5px] font-bold shadow-sm">
                           <span className="bg-blue-700 text-white px-1.5 py-0.5 text-[9px]">
                             RO
                           </span>
-                          <span className="bg-zinc-950/90 text-zinc-100 px-2 py-0.5 tracking-wider">
+                          <span className="bg-zinc-950/90 text-white px-2 py-0.5 tracking-wider">
                             {activeCar.license_plate || "SET-PLATE"}
                           </span>
                         </span>
                       </div>
                       {activeCar.make && activeCar.make !== "Configure Make" && (
-                        <p className="text-xs text-zinc-300/90">
+                        <p className="text-[13px] text-white/85">
                           {activeCar.make} {activeCar.model}
                           {activeCar.year ? ` · ${activeCar.year}` : ""}
                         </p>
@@ -1175,7 +1205,7 @@ export function GarageDashboard({
                     </div>
 
                     {editingKm ? (
-                      <div className="inline-flex items-center gap-1 bg-zinc-950/95 ring-1 ring-white/20 rounded-full px-2 py-1">
+                      <div className="inline-flex items-center gap-1 bg-black/80 backdrop-blur-md rounded-full px-2 py-1 ring-1 ring-white/25">
                         <input
                           type="number"
                           inputMode="numeric"
@@ -1188,7 +1218,7 @@ export function GarageDashboard({
                         <button
                           type="button"
                           onClick={saveQuickKm}
-                          className="px-2.5 py-0.5 rounded-full bg-sky-400 text-[#060709] text-[11px] font-semibold cursor-pointer"
+                          className="px-2.5 py-0.5 rounded-full bg-[#0a84ff] text-white text-[11px] font-semibold cursor-pointer"
                         >
                           Save
                         </button>
@@ -1196,7 +1226,7 @@ export function GarageDashboard({
                           type="button"
                           onClick={() => setEditingKm(false)}
                           aria-label="Cancel odometer edit"
-                          className="p-0.5 text-zinc-400 hover:text-white cursor-pointer"
+                          className="p-0.5 text-white/70 hover:text-white cursor-pointer"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -1208,17 +1238,17 @@ export function GarageDashboard({
                           setKmInput(String(activeCar.current_km || 0));
                           setEditingKm(true);
                         }}
-                        className="shrink-0 h-8 px-3 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-md ring-1 ring-white/15 text-xs font-semibold tabular-nums text-white inline-flex items-center gap-1.5 cursor-pointer transition active:scale-[0.97]"
+                        className="shrink-0 h-8 px-3 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md text-xs font-semibold tabular-nums text-white inline-flex items-center gap-1.5 cursor-pointer transition active:scale-[0.97]"
                       >
-                        <Gauge className="h-3.5 w-3.5 text-sky-400" />
+                        <Gauge className="h-3.5 w-3.5 text-[#38bdf8]" />
                         <span>{formatKm(activeCar.current_km)}</span>
                       </button>
                     )}
                   </div>
                 </div>
 
-                {/* Spec Strip */}
-                <div className="px-4 py-3 sm:px-5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] text-zinc-400 border-t border-white/[0.05]">
+                {/* Crisp Spec Strip */}
+                <div className="px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-[var(--label-2)]">
                   {activeCar.vin ? (
                     <button
                       type="button"
@@ -1227,21 +1257,23 @@ export function GarageDashboard({
                         setCopiedVin(true);
                         setTimeout(() => setCopiedVin(false), 1800);
                       }}
-                      className="inline-flex items-center gap-1.5 font-mono text-[11px] text-zinc-300 hover:text-sky-300 cursor-pointer transition"
+                      className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--label)] hover:text-[var(--accent)] cursor-pointer transition"
                       title="Copy VIN"
                     >
                       <span>{activeCar.vin}</span>
                       {copiedVin ? (
-                        <Check className="h-3 w-3 text-emerald-400 shrink-0" />
+                        <Check className="h-3.5 w-3.5 text-[var(--green)] shrink-0" />
                       ) : (
-                        <Copy className="h-3 w-3 text-zinc-500 shrink-0" />
+                        <Copy className="h-3 w-3 text-[var(--label-3)] shrink-0" />
                       )}
                     </button>
                   ) : (
-                    <span className="text-amber-300/90">VIN not set</span>
+                    <span className="text-[var(--orange)] font-medium">
+                      VIN not set
+                    </span>
                   )}
                   <span className="capitalize inline-flex items-center gap-1">
-                    <Fuel className="h-3 w-3 text-zinc-500" />
+                    <Fuel className="h-3.5 w-3.5 text-[var(--label-3)]" />
                     {activeCar.fuel_type}
                   </span>
                   {activeCar.oil_spec && (
@@ -1255,11 +1287,11 @@ export function GarageDashboard({
 
               {/* Legal Documents Grid */}
               <section
-                className="anim-car-swap space-y-3"
+                className="anim-car-swap space-y-2.5"
                 style={{ animationDelay: "45ms" }}
               >
                 <div className="flex items-center justify-between px-1">
-                  <h2 className="text-[12px] font-semibold uppercase tracking-wider text-zinc-400">
+                  <h2 className="text-[12px] font-semibold uppercase tracking-wider text-[var(--label-2)]">
                     Legal Documents
                   </h2>
                   <button
@@ -1267,7 +1299,7 @@ export function GarageDashboard({
                     onClick={() =>
                       setScannerState({ open: true, mode: "manual_compliance" })
                     }
-                    className="text-xs font-medium text-sky-400 hover:text-sky-300 inline-flex items-center gap-1 cursor-pointer transition"
+                    className="text-xs font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Add Other</span>
@@ -1294,21 +1326,15 @@ export function GarageDashboard({
                             presetCompliance: typeKey,
                           })
                         }
-                        className={`text-left app-surface rounded-2xl p-4 flex flex-col justify-between gap-3 cursor-pointer transition hover:bg-[#161920] active:scale-[0.98] ${
-                          days !== null && days <= 0
-                            ? "ring-1 ring-red-400/35"
-                            : days !== null && days <= 30
-                            ? "ring-1 ring-amber-400/30"
-                            : ""
-                        }`}
+                        className="text-left apple-card p-4 flex flex-col justify-between gap-3 cursor-pointer transition hover:bg-[var(--surface-hover)] active:scale-[0.98]"
                       >
                         <div className="space-y-2 w-full">
                           <div className="flex items-center justify-between gap-1.5">
-                            <span className="text-[14px] font-semibold text-white">
+                            <span className="text-[15px] font-semibold text-[var(--label)]">
                               {meta.shortLabel}
                             </span>
                             <span
-                              className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap tabular-nums ${tone.pillClass}`}
+                              className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums ${tone.pillClass}`}
                             >
                               {days === null
                                 ? "Missing"
@@ -1322,23 +1348,26 @@ export function GarageDashboard({
 
                           {activeItem ? (
                             <div className="space-y-0.5 text-[12px]">
-                              <p className="text-zinc-200 font-medium truncate">
+                              <p className="text-[var(--label)] font-medium truncate">
                                 {formatProviderShort(activeItem.provider) ||
                                   activeItem.title}
                               </p>
-                              <p className="text-zinc-400 tabular-nums">
+                              <p className="text-[var(--label-2)] tabular-nums">
                                 {formatDateRo(activeItem.expires_at)}
                               </p>
                             </div>
                           ) : (
-                            <p className="text-[12px] text-zinc-500">
+                            <p className="text-[12px] text-[var(--label-3)]">
                               Tap to scan
                             </p>
                           )}
                         </div>
 
-                        <div className="flex items-center justify-between w-full pt-2 border-t border-white/[0.05] text-[11.5px]">
-                          <span className="text-zinc-400 tabular-nums truncate">
+                        <div
+                          className="flex items-center justify-between w-full pt-2.5 border-t text-[12px]"
+                          style={{ borderColor: "var(--separator)" }}
+                        >
+                          <span className="text-[var(--label-2)] tabular-nums truncate">
                             {activeItem && activeItem.cost_amount > 0
                               ? formatMoney(
                                   activeItem.cost_amount,
@@ -1346,7 +1375,7 @@ export function GarageDashboard({
                                 )
                               : ""}
                           </span>
-                          <span className="text-sky-400 font-medium inline-flex items-center gap-0.5 shrink-0">
+                          <span className="text-[var(--accent)] font-semibold inline-flex items-center gap-0.5 shrink-0">
                             <span>{activeItem ? "Renew" : "Scan"}</span>
                             <ChevronRight className="h-3.5 w-3.5" />
                           </span>
@@ -1367,16 +1396,16 @@ export function GarageDashboard({
                       return (
                         <div
                           key={extra.id}
-                          className="app-surface inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs"
+                          className="apple-card inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs"
                         >
-                          <span className="font-medium text-white">
+                          <span className="font-semibold text-[var(--label)]">
                             {m.shortLabel}
                           </span>
-                          <span className="text-zinc-400 tabular-nums">
+                          <span className="text-[var(--label-2)] tabular-nums">
                             {formatDateRo(extra.expires_at)}
                           </span>
                           <span
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${t.pillClass}`}
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${t.pillClass}`}
                           >
                             {t.label}
                           </span>
@@ -1395,13 +1424,13 @@ export function GarageDashboard({
                 {renderKpiStrip(carStats, false)}
               </section>
 
-              {/* Recent Activity Preview */}
+              {/* Recent Activity Inset Grouped Card */}
               <section
-                className="anim-car-swap space-y-3"
+                className="anim-car-swap space-y-2.5"
                 style={{ animationDelay: "130ms" }}
               >
                 <div className="flex items-center justify-between px-1">
-                  <h2 className="text-[12px] font-semibold uppercase tracking-wider text-zinc-400">
+                  <h2 className="text-[12px] font-semibold uppercase tracking-wider text-[var(--label-2)]">
                     Recent Activity
                   </h2>
                   <button
@@ -1410,29 +1439,36 @@ export function GarageDashboard({
                       setHistoryScope("car");
                       switchTab("history");
                     }}
-                    className="text-xs font-medium text-sky-400 hover:text-sky-300 inline-flex items-center gap-1 cursor-pointer transition"
+                    className="text-xs font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                   >
                     <span>See all</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
-                <div className="app-surface rounded-3xl overflow-hidden divide-y divide-white/[0.06]">
+                <div className="apple-card overflow-hidden">
                   {recentCarEntries.length === 0 ? (
                     <div className="py-10 px-4 text-center space-y-2">
-                      <FileCheck2 className="h-7 w-7 text-zinc-600 mx-auto" />
-                      <p className="text-sm font-medium text-zinc-300">
+                      <FileCheck2 className="h-7 w-7 text-[var(--label-3)] mx-auto" />
+                      <p className="text-sm font-semibold text-[var(--label)]">
                         No entries for {activeCar.nickname} yet
                       </p>
-                      <p className="text-xs text-zinc-500">
-                        Tap <strong>Scan</strong> to extract your first receipt,
-                        RCA, or ITP.
+                      <p className="text-xs text-[var(--label-2)]">
+                        Tap <strong>Scan</strong> to add your first receipt, RCA,
+                        or ITP.
                       </p>
                     </div>
                   ) : (
-                    recentCarEntries.map((entry) =>
-                      renderTimelineRow(entry, false)
-                    )
+                    <div className="divide-y" style={{ borderColor: "var(--separator)" }}>
+                      {recentCarEntries.map((entry) => (
+                        <div
+                          key={`${entry.kind}-${entry.record.id}`}
+                          style={{ borderColor: "var(--separator)" }}
+                        >
+                          {renderTimelineRow(entry, false)}
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
               </section>
@@ -1444,12 +1480,12 @@ export function GarageDashboard({
             <div key="history-view" className="anim-car-swap space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-white">
+                  <h1 className="text-[28px] font-bold tracking-tight text-[var(--label)] leading-tight">
                     {historyScope === "fleet"
                       ? "All 3 Cars History"
                       : `${activeCar?.nickname || "Car"} History`}
                   </h1>
-                  <p className="text-xs text-zinc-400 mt-0.5 tabular-nums">
+                  <p className="text-xs text-[var(--label-2)] mt-0.5 tabular-nums">
                     {historyTimeline.length}{" "}
                     {historyTimeline.length === 1 ? "entry" : "entries"} sorted
                     by real document date
@@ -1462,7 +1498,7 @@ export function GarageDashboard({
                     onClick={() =>
                       setScannerState({ open: true, mode: "manual_service" })
                     }
-                    className="h-9 px-3.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] text-xs font-medium text-zinc-100 inline-flex items-center gap-1.5 cursor-pointer transition"
+                    className="apple-btn-secondary h-9 px-3.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Log</span>
@@ -1470,7 +1506,7 @@ export function GarageDashboard({
                   <button
                     type="button"
                     onClick={() => setScannerState({ open: true, mode: "scan" })}
-                    className="h-9 px-3.5 rounded-full bg-sky-400 hover:bg-sky-300 text-[#060709] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+                    className="apple-btn-primary h-9 px-3.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Camera className="h-3.5 w-3.5" />
                     <span>Scan</span>
@@ -1481,15 +1517,14 @@ export function GarageDashboard({
               {/* Filter Toolbar */}
               <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center justify-between">
                 <div className="flex flex-wrap items-center gap-2">
-                  {/* Scope toggle */}
-                  <div className="inline-flex p-1 rounded-full bg-[#101216] ring-1 ring-white/[0.06] text-xs">
+                  <div className="inline-flex p-0.5 rounded-full bg-[var(--surface-2)] text-xs">
                     <button
                       type="button"
                       onClick={() => setHistoryScope("car")}
-                      className={`px-3 py-1 rounded-full font-medium cursor-pointer transition ${
+                      className={`px-3.5 py-1.5 rounded-full font-medium cursor-pointer transition ${
                         historyScope === "car"
-                          ? "bg-white/[0.12] text-white"
-                          : "text-zinc-400 hover:text-zinc-200"
+                          ? "bg-[var(--surface)] text-[var(--label)] shadow-sm"
+                          : "text-[var(--label-2)] hover:text-[var(--label)]"
                       }`}
                     >
                       {activeCar?.nickname || "Car"}
@@ -1497,18 +1532,17 @@ export function GarageDashboard({
                     <button
                       type="button"
                       onClick={() => setHistoryScope("fleet")}
-                      className={`px-3 py-1 rounded-full font-medium cursor-pointer transition ${
+                      className={`px-3.5 py-1.5 rounded-full font-medium cursor-pointer transition ${
                         historyScope === "fleet"
-                          ? "bg-white/[0.12] text-white"
-                          : "text-zinc-400 hover:text-zinc-200"
+                          ? "bg-[var(--surface)] text-[var(--label)] shadow-sm"
+                          : "text-[var(--label-2)] hover:text-[var(--label)]"
                       }`}
                     >
                       All 3 Cars
                     </button>
                   </div>
 
-                  {/* Type filter */}
-                  <div className="inline-flex p-1 rounded-full bg-[#101216] ring-1 ring-white/[0.06] text-xs">
+                  <div className="inline-flex p-0.5 rounded-full bg-[var(--surface-2)] text-xs">
                     {(
                       [
                         ["all", "All"],
@@ -1520,10 +1554,10 @@ export function GarageDashboard({
                         key={key}
                         type="button"
                         onClick={() => setHistoryFilter(key)}
-                        className={`px-3 py-1 rounded-full font-medium cursor-pointer transition ${
+                        className={`px-3 py-1.5 rounded-full font-medium cursor-pointer transition ${
                           historyFilter === key
-                            ? "bg-sky-400 text-[#060709]"
-                            : "text-zinc-400 hover:text-zinc-200"
+                            ? "bg-[var(--accent)] text-white shadow-sm"
+                            : "text-[var(--label-2)] hover:text-[var(--label)]"
                         }`}
                       >
                         {label}
@@ -1533,54 +1567,60 @@ export function GarageDashboard({
                 </div>
 
                 <div className="relative sm:w-64">
-                  <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Search className="h-3.5 w-3.5 text-[var(--label-3)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search oil, brakes, insurer…"
                     aria-label="Search history"
-                    className="w-full h-9 rounded-full bg-[#101216] ring-1 ring-white/[0.07] pl-9 pr-3.5 text-base sm:text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-sky-400/60"
+                    className="w-full h-9 rounded-full bg-[var(--surface)] pl-9 pr-3.5 text-base sm:text-xs text-[var(--label)] placeholder:text-[var(--label-3)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                    style={{ boxShadow: "var(--shadow-card)" }}
                   />
                 </div>
               </div>
 
-              {/* Timeline List */}
-              <div className="app-surface rounded-3xl overflow-hidden divide-y divide-white/[0.06]">
+              <div className="apple-card overflow-hidden">
                 {historyTimeline.length === 0 ? (
                   <div className="py-12 px-4 text-center space-y-2">
-                    <FileCheck2 className="h-8 w-8 text-zinc-600 mx-auto" />
-                    <p className="text-sm font-medium text-zinc-300">
+                    <FileCheck2 className="h-8 w-8 text-[var(--label-3)] mx-auto" />
+                    <p className="text-sm font-semibold text-[var(--label)]">
                       No matching entries
                     </p>
-                    <p className="text-xs text-zinc-500">
-                      Try clearing filters or tap <strong>Scan</strong> to add a
+                    <p className="text-xs text-[var(--label-2)]">
+                      Clear filters or tap <strong>Scan</strong> to add a
                       document.
                     </p>
                   </div>
                 ) : (
-                  historyTimeline.map((entry) =>
-                    renderTimelineRow(entry, historyScope === "fleet")
-                  )
+                  <div className="divide-y" style={{ borderColor: "var(--separator)" }}>
+                    {historyTimeline.map((entry) => (
+                      <div
+                        key={`${entry.kind}-${entry.record.id}`}
+                        style={{ borderColor: "var(--separator)" }}
+                      >
+                        {renderTimelineRow(entry, historyScope === "fleet")}
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             </div>
           )}
 
-          {/* ═══ TAB 3: FLEET COMMAND CENTER ═══ */}
+          {/* ═══ TAB 3: FLEET ═══ */}
           {activeTab === "fleet" && (
             <div key="fleet-view" className="space-y-5 md:space-y-6">
-              {/* Header + Spend Share */}
-              <section className="anim-car-swap app-surface-elevated rounded-3xl p-5 space-y-4">
+              <section className="anim-car-swap apple-card-elevated p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                   <div className="space-y-1">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-400">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--accent)]">
                       Household Fleet
                     </p>
-                    <h1 className="text-2xl font-bold tracking-tight text-white">
+                    <h1 className="text-[28px] font-bold tracking-tight text-[var(--label)] leading-tight">
                       All {cars.length} Vehicles
                     </h1>
-                    <p className="text-xs text-zinc-400 tabular-nums">
+                    <p className="text-xs text-[var(--label-2)] tabular-nums">
                       {fleetSummary.trackedDocsCount}/
                       {fleetSummary.totalPossibleDocs} core legal documents
                       tracked
@@ -1589,22 +1629,25 @@ export function GarageDashboard({
                   <button
                     type="button"
                     onClick={() => switchTab("garage")}
-                    className="self-start sm:self-auto h-9 px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.11] text-xs font-medium text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer transition"
+                    className="apple-btn-secondary self-start sm:self-auto h-9 px-3.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Car className="h-3.5 w-3.5 text-sky-400" />
+                    <Car className="h-3.5 w-3.5 text-[var(--accent)]" />
                     <span>Back to Garage</span>
                   </button>
                 </div>
 
                 {fleetSummary.totalSpentRon > 0 && (
-                  <div className="space-y-2 pt-3 border-t border-white/[0.06]">
-                    <div className="flex items-center justify-between text-xs text-zinc-400">
+                  <div
+                    className="space-y-2 pt-3 border-t"
+                    style={{ borderColor: "var(--separator)" }}
+                  >
+                    <div className="flex items-center justify-between text-xs text-[var(--label-2)]">
                       <span>Spend distribution</span>
-                      <span className="font-semibold text-zinc-100 tabular-nums">
+                      <span className="font-semibold text-[var(--label)] tabular-nums">
                         {formatMoney(fleetSummary.totalSpentRon, "RON")}
                       </span>
                     </div>
-                    <div className="h-2.5 w-full rounded-full bg-white/[0.06] overflow-hidden flex">
+                    <div className="h-2.5 w-full rounded-full bg-[var(--surface-2)] overflow-hidden flex">
                       {fleetSummary.perCar.map((entry) => {
                         const pct =
                           (entry.spentRon / fleetSummary.totalSpentRon) * 100;
@@ -1615,7 +1658,7 @@ export function GarageDashboard({
                             style={{
                               width: `${Math.max(pct, 4)}%`,
                               backgroundColor:
-                                entry.car.accent_color || "#38bdf8",
+                                entry.car.accent_color || "var(--accent)",
                             }}
                             title={`${entry.car.nickname}: ${formatMoney(
                               entry.spentRon,
@@ -1630,8 +1673,10 @@ export function GarageDashboard({
                 )}
               </section>
 
-              {/* 3-Car Side-by-Side Comparison Grid (spacious on tablet, 3-col on desktop) */}
-              <section className="anim-car-swap grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4" style={{ animationDelay: "45ms" }}>
+              <section
+                className="anim-car-swap grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4"
+                style={{ animationDelay: "45ms" }}
+              >
                 {fleetSummary.perCar.map((entry) => {
                   const {
                     car,
@@ -1645,7 +1690,7 @@ export function GarageDashboard({
                   return (
                     <div
                       key={car.id}
-                      className="app-surface rounded-3xl overflow-hidden flex flex-col hover:ring-white/[0.12] transition"
+                      className="apple-card overflow-hidden flex flex-col"
                     >
                       <button
                         type="button"
@@ -1655,9 +1700,9 @@ export function GarageDashboard({
                           avatarUrl
                             ? undefined
                             : {
-                                background: `radial-gradient(240px 120px at 50% 42%, ${
-                                  car.accent_color || "#38bdf8"
-                                }28, #0b0c10 78%)`,
+                                background: `linear-gradient(135deg, ${
+                                  car.accent_color || "#007aff"
+                                }28, var(--surface-2) 70%)`,
                               }
                         }
                       >
@@ -1670,24 +1715,26 @@ export function GarageDashboard({
                           />
                         ) : (
                           <Car
-                            className="h-11 w-11 opacity-85 -mt-4"
-                            style={{ color: car.accent_color || "#38bdf8" }}
+                            className="h-11 w-11 opacity-80 -mt-4"
+                            style={{ color: car.accent_color || "var(--accent)" }}
                           />
                         )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#101216] via-[#101216]/25 to-transparent" />
-                        <div className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur ring-1 ring-white/15 text-[10.5px] font-medium text-zinc-100 tabular-nums">
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+                        <div className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur text-[10.5px] font-medium text-white tabular-nums">
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              health === "expired"
-                                ? "bg-red-400"
-                                : trackedCount === docs.length
-                                ? health === "soon"
-                                  ? "bg-amber-400"
-                                  : "bg-emerald-400"
-                                : trackedCount > 0
-                                ? "bg-sky-400"
-                                : "bg-zinc-500"
-                            }`}
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{
+                              backgroundColor:
+                                health === "expired"
+                                  ? "#ff453a"
+                                  : trackedCount === docs.length
+                                  ? health === "soon"
+                                    ? "#ff9f0a"
+                                    : "#30d158"
+                                  : trackedCount > 0
+                                  ? "#0a84ff"
+                                  : "#8e8e93",
+                            }}
                           />
                           <span>
                             {health === "expired"
@@ -1700,13 +1747,13 @@ export function GarageDashboard({
                             <p className="text-base font-bold text-white leading-tight truncate">
                               {car.nickname}
                             </p>
-                            <p className="text-[11px] text-zinc-300 truncate">
+                            <p className="text-[11px] text-white/80 truncate">
                               {car.make !== "Configure Make"
                                 ? `${car.make} ${car.model}`
                                 : "Tap to configure"}
                             </p>
                           </div>
-                          <span className="shrink-0 font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-zinc-950/90 ring-1 ring-white/15 text-zinc-100">
+                          <span className="shrink-0 font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-zinc-950/90 text-white">
                             {car.license_plate || "NO PLATE"}
                           </span>
                         </div>
@@ -1717,13 +1764,13 @@ export function GarageDashboard({
                           {docs.map((doc) => (
                             <div
                               key={doc.typeKey}
-                              className="rounded-xl bg-[#171a21] px-2.5 py-2 flex items-center justify-between gap-1"
+                              className="apple-inset px-2.5 py-2 flex items-center justify-between gap-1"
                             >
-                              <span className="text-[11px] font-medium text-zinc-300 truncate">
+                              <span className="text-[11px] font-medium text-[var(--label)] truncate">
                                 {doc.shortLabel}
                               </span>
                               <span
-                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border whitespace-nowrap tabular-nums ${doc.tone.pillClass}`}
+                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap tabular-nums ${doc.tone.pillClass}`}
                               >
                                 {doc.days === null
                                   ? "—"
@@ -1737,12 +1784,15 @@ export function GarageDashboard({
                           ))}
                         </div>
 
-                        <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
+                        <div
+                          className="flex items-center justify-between pt-3 border-t"
+                          style={{ borderColor: "var(--separator)" }}
+                        >
                           <div className="space-y-0.5">
-                            <p className="text-xs font-semibold text-zinc-100 tabular-nums">
+                            <p className="text-xs font-semibold text-[var(--label)] tabular-nums">
                               {formatKm(car.current_km)}
                             </p>
-                            <p className="text-[11px] text-zinc-500 tabular-nums">
+                            <p className="text-[11px] text-[var(--label-3)] tabular-nums">
                               {ownerName ? `${ownerName} · ` : ""}
                               {formatMoney(spentRon, "RON")}
                             </p>
@@ -1750,7 +1800,7 @@ export function GarageDashboard({
                           <button
                             type="button"
                             onClick={() => openCar(car.id)}
-                            className="h-8 px-3.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-xs font-semibold text-white cursor-pointer transition active:scale-[0.97]"
+                            className="apple-btn-secondary h-8 px-3.5 text-xs cursor-pointer"
                           >
                             Open
                           </button>
@@ -1761,18 +1811,16 @@ export function GarageDashboard({
                 })}
               </section>
 
-              {/* Fleet KPIs */}
               <section className="anim-car-swap" style={{ animationDelay: "85ms" }}>
                 {renderKpiStrip(fleetStats, true)}
               </section>
 
-              {/* Renewal Radar */}
               {fleetSummary.upcomingDocs.length > 0 && (
                 <section
-                  className="anim-car-swap space-y-3"
+                  className="anim-car-swap space-y-2.5"
                   style={{ animationDelay: "120ms" }}
                 >
-                  <h2 className="text-[12px] font-semibold uppercase tracking-wider text-zinc-400 px-1">
+                  <h2 className="text-[12px] font-semibold uppercase tracking-wider text-[var(--label-2)] px-1">
                     Renewal Radar
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1781,18 +1829,18 @@ export function GarageDashboard({
                         key={row.item.id}
                         type="button"
                         onClick={() => row.car && openCar(row.car.id)}
-                        className="text-left app-surface rounded-2xl p-3.5 flex items-center justify-between gap-2.5 hover:bg-[#161920] cursor-pointer transition"
+                        className="text-left apple-card p-3.5 flex items-center justify-between gap-2.5 hover:bg-[var(--surface-hover)] cursor-pointer transition"
                       >
                         <div className="min-w-0">
-                          <p className="text-[13px] font-semibold text-white truncate">
+                          <p className="text-[13px] font-semibold text-[var(--label)] truncate">
                             {row.car?.nickname} · {row.meta.shortLabel}
                           </p>
-                          <p className="text-[11.5px] text-zinc-400 tabular-nums">
+                          <p className="text-[11.5px] text-[var(--label-2)] tabular-nums">
                             {formatDateRo(row.item.expires_at)}
                           </p>
                         </div>
                         <span
-                          className={`shrink-0 text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full border tabular-nums ${row.tone.pillClass}`}
+                          className={`shrink-0 text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full tabular-nums ${row.tone.pillClass}`}
                         >
                           {row.tone.label}
                         </span>
@@ -1806,19 +1854,19 @@ export function GarageDashboard({
         </main>
       </div>
 
-      {/* ─── MOBILE DETACHED FLOATING FROSTED GLASS TAB BAR ─── */}
+      {/* ─── MOBILE APPLE FLOATING GLASS TAB BAR ─── */}
       <nav
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-3 inset-x-0 z-40 px-4 pointer-events-none safe-pb"
       >
-        <div className="pointer-events-auto mx-auto max-w-[390px] rounded-full app-glass ring-1 ring-white/[0.12] shadow-[0_14px_40px_rgba(0,0,0,0.7)] grid grid-cols-5 items-center h-[60px] px-1.5">
+        <div className="pointer-events-auto mx-auto max-w-[390px] rounded-full apple-dock grid grid-cols-5 items-center h-[60px] px-1.5">
           <button
             type="button"
             onClick={() => switchTab("garage")}
-            className={`flex flex-col items-center justify-center gap-0.5 h-11 rounded-full text-[10px] font-medium cursor-pointer transition active:scale-95 ${
+            className={`flex flex-col items-center justify-center gap-0.5 h-11 rounded-full text-[10px] font-semibold cursor-pointer transition active:scale-95 ${
               activeTab === "garage"
-                ? "text-sky-400 bg-white/[0.08]"
-                : "text-zinc-400"
+                ? "text-[var(--accent)] bg-[var(--accent-soft)]"
+                : "text-[var(--label-2)]"
             }`}
           >
             <Car className="h-[19px] w-[19px]" />
@@ -1828,10 +1876,10 @@ export function GarageDashboard({
           <button
             type="button"
             onClick={() => switchTab("history")}
-            className={`flex flex-col items-center justify-center gap-0.5 h-11 rounded-full text-[10px] font-medium cursor-pointer transition active:scale-95 ${
+            className={`flex flex-col items-center justify-center gap-0.5 h-11 rounded-full text-[10px] font-semibold cursor-pointer transition active:scale-95 ${
               activeTab === "history"
-                ? "text-sky-400 bg-white/[0.08]"
-                : "text-zinc-400"
+                ? "text-[var(--accent)] bg-[var(--accent-soft)]"
+                : "text-[var(--label-2)]"
             }`}
           >
             <Clock className="h-[19px] w-[19px]" />
@@ -1842,9 +1890,9 @@ export function GarageDashboard({
             type="button"
             onClick={() => setScannerState({ open: true, mode: "scan" })}
             aria-label="Scan Receipt or Document"
-            className="flex flex-col items-center justify-center gap-0.5 h-11 rounded-full text-[10px] font-semibold text-sky-300 cursor-pointer transition active:scale-95"
+            className="flex flex-col items-center justify-center gap-0.5 h-11 rounded-full text-[10px] font-semibold text-[var(--accent)] cursor-pointer transition active:scale-95"
           >
-            <span className="h-7 w-7 rounded-full bg-sky-400 text-[#060709] flex items-center justify-center shadow-[0_4px_12px_rgba(56,189,248,0.35)]">
+            <span className="h-7 w-7 rounded-full bg-[var(--accent)] text-white flex items-center justify-center shadow-sm">
               <Camera className="h-4 w-4" />
             </span>
             <span>Scan</span>
@@ -1853,10 +1901,10 @@ export function GarageDashboard({
           <button
             type="button"
             onClick={() => switchTab("fleet")}
-            className={`flex flex-col items-center justify-center gap-0.5 h-11 rounded-full text-[10px] font-medium cursor-pointer transition active:scale-95 ${
+            className={`flex flex-col items-center justify-center gap-0.5 h-11 rounded-full text-[10px] font-semibold cursor-pointer transition active:scale-95 ${
               activeTab === "fleet"
-                ? "text-sky-400 bg-white/[0.08]"
-                : "text-zinc-400"
+                ? "text-[var(--accent)] bg-[var(--accent-soft)]"
+                : "text-[var(--label-2)]"
             }`}
           >
             <LayoutGrid className="h-[19px] w-[19px]" />
@@ -1866,7 +1914,7 @@ export function GarageDashboard({
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 h-11 rounded-full text-[10px] font-medium text-zinc-400 cursor-pointer transition active:scale-95"
+            className="flex flex-col items-center justify-center gap-0.5 h-11 rounded-full text-[10px] font-semibold text-[var(--label-2)] cursor-pointer transition active:scale-95"
           >
             <MoreHorizontal className="h-[19px] w-[19px]" />
             <span>More</span>
@@ -1874,7 +1922,7 @@ export function GarageDashboard({
         </div>
       </nav>
 
-      {/* ─── MOBILE ACCOUNT & MORE SHEET ─── */}
+      {/* ─── MOBILE MORE & APPEARANCE SHEET ─── */}
       <AnimatedSheet
         open={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
@@ -1883,45 +1931,62 @@ export function GarageDashboard({
         {(closeMenu) => (
           <div className="p-5 space-y-4">
             <div className="flex justify-center -mt-2 mb-1">
-              <div className="h-1 w-10 rounded-full bg-zinc-700" />
+              <div className="h-1 w-10 rounded-full bg-[var(--separator-strong)]" />
             </div>
 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="h-11 w-11 rounded-full bg-sky-500/18 ring-1 ring-sky-400/30 text-sky-300 text-sm font-bold flex items-center justify-center shrink-0">
+                <div
+                  className="h-11 w-11 rounded-full text-sm font-bold flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: "var(--accent-soft)",
+                    color: "var(--accent)",
+                  }}
+                >
                   {memberInitial}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[15px] font-semibold text-white truncate">
+                  <p className="text-[15px] font-semibold text-[var(--label)] truncate">
                     {currentMember.display_name}
                   </p>
-                  <p className="text-xs text-zinc-400 truncate">{userEmail}</p>
+                  <p className="text-xs text-[var(--label-2)] truncate">
+                    {userEmail}
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={closeMenu}
                 aria-label="Close"
-                className="h-8 w-8 rounded-full hover:bg-white/[0.08] flex items-center justify-center text-zinc-400 cursor-pointer"
+                className="h-8 w-8 rounded-full hover:bg-[var(--surface-2)] flex items-center justify-center text-[var(--label-2)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="rounded-3xl bg-[#171a21] ring-1 ring-white/[0.06] overflow-hidden divide-y divide-white/[0.06]">
+            {/* Theme Switcher */}
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-3)] px-1">
+                Appearance
+              </p>
+              <ThemeSegmentedToggle />
+            </div>
+
+            <div className="apple-inset overflow-hidden divide-y" style={{ borderColor: "var(--separator)" }}>
               <button
                 type="button"
                 onClick={() => {
                   closeMenu();
                   setSettingsModal({ open: true, tab: "car" });
                 }}
-                className="w-full h-12 px-4 text-sm font-medium text-zinc-100 flex items-center justify-between hover:bg-white/[0.04] cursor-pointer transition"
+                className="w-full h-12 px-4 text-sm font-medium text-[var(--label)] flex items-center justify-between hover:bg-[var(--surface-3)] cursor-pointer transition"
+                style={{ borderColor: "var(--separator)" }}
               >
                 <span className="inline-flex items-center gap-3">
-                  <Settings className="h-4 w-4 text-sky-400" />
+                  <Settings className="h-4 w-4 text-[var(--accent)]" />
                   <span>Edit {activeCar?.nickname || "Car"} &amp; Photo</span>
                 </span>
-                <ChevronRight className="h-4 w-4 text-zinc-600" />
+                <ChevronRight className="h-4 w-4 text-[var(--label-3)]" />
               </button>
 
               <button
@@ -1931,13 +1996,14 @@ export function GarageDashboard({
                   pushState.clearFeedback();
                   pushState.setSheetOpen(true);
                 }}
-                className="w-full h-12 px-4 text-sm font-medium text-zinc-100 flex items-center justify-between hover:bg-white/[0.04] cursor-pointer transition"
+                className="w-full h-12 px-4 text-sm font-medium text-[var(--label)] flex items-center justify-between hover:bg-[var(--surface-3)] cursor-pointer transition"
+                style={{ borderColor: "var(--separator)" }}
               >
                 <span className="inline-flex items-center gap-3">
-                  <Bell className="h-4 w-4 text-emerald-400" />
+                  <Bell className="h-4 w-4 text-[var(--green)]" />
                   <span>Alerts &amp; App Install</span>
                 </span>
-                <ChevronRight className="h-4 w-4 text-zinc-600" />
+                <ChevronRight className="h-4 w-4 text-[var(--label-3)]" />
               </button>
 
               <button
@@ -1946,20 +2012,21 @@ export function GarageDashboard({
                   closeMenu();
                   setSettingsModal({ open: true, tab: "family" });
                 }}
-                className="w-full h-12 px-4 text-sm font-medium text-zinc-100 flex items-center justify-between hover:bg-white/[0.04] cursor-pointer transition"
+                className="w-full h-12 px-4 text-sm font-medium text-[var(--label)] flex items-center justify-between hover:bg-[var(--surface-3)] cursor-pointer transition"
+                style={{ borderColor: "var(--separator)" }}
               >
                 <span className="inline-flex items-center gap-3">
-                  <Users className="h-4 w-4 text-violet-400" />
+                  <Users className="h-4 w-4 text-[var(--orange)]" />
                   <span>Users &amp; Email Digests</span>
                 </span>
-                <ChevronRight className="h-4 w-4 text-zinc-600" />
+                <ChevronRight className="h-4 w-4 text-[var(--label-3)]" />
               </button>
             </div>
 
             <form action="/auth/signout" method="post">
               <button
                 type="submit"
-                className="w-full h-12 rounded-2xl bg-red-500/12 hover:bg-red-500/20 ring-1 ring-red-400/25 text-sm font-semibold text-red-300 flex items-center justify-center gap-2 cursor-pointer transition"
+                className="apple-status-bad w-full h-12 rounded-2xl text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition"
               >
                 <LogOut className="h-4 w-4" />
                 <span>Sign Out</span>
@@ -1969,7 +2036,6 @@ export function GarageDashboard({
         )}
       </AnimatedSheet>
 
-      {/* Modals & Sheets */}
       <AlertsCenterModal state={pushState} />
 
       {scannerState.open && activeCar && (
@@ -2000,22 +2066,23 @@ export function GarageDashboard({
 
 export function UnauthorizedHouseholdScreen({ email }: { email: string }) {
   return (
-    <div className="min-h-screen bg-[#060709] text-zinc-100 flex items-center justify-center p-5">
-      <div className="max-w-sm w-full app-surface rounded-3xl p-6 space-y-4 text-center">
-        <div className="mx-auto h-12 w-12 rounded-2xl bg-amber-500/12 ring-1 ring-amber-400/25 flex items-center justify-center">
-          <ShieldAlert className="h-6 w-6 text-amber-400" />
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--label)] flex items-center justify-center p-5">
+      <div className="max-w-sm w-full apple-card p-6 space-y-4 text-center">
+        <div className="apple-status-warn mx-auto h-12 w-12 rounded-2xl flex items-center justify-center">
+          <ShieldAlert className="h-6 w-6" />
         </div>
-        <h1 className="text-base font-semibold text-white">
+        <h1 className="text-base font-semibold text-[var(--label)]">
           Email Not Authorized
         </h1>
-        <p className="text-xs text-zinc-400 leading-relaxed">
-          Signed in as <strong className="text-zinc-200">{email}</strong>, which
-          isn&apos;t linked to the 3 private accounts (Rareș, Claudiu, Mirela).
+        <p className="text-xs text-[var(--label-2)] leading-relaxed">
+          Signed in as <strong className="text-[var(--label)]">{email}</strong>,
+          which isn&apos;t linked to the 3 private accounts (Rareș, Claudiu,
+          Mirela).
         </p>
         <form action="/auth/signout" method="post">
           <button
             type="submit"
-            className="w-full h-11 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-xs font-semibold text-white cursor-pointer transition"
+            className="apple-btn-secondary w-full h-11 text-xs font-semibold cursor-pointer"
           >
             Sign Out
           </button>

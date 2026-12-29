@@ -294,13 +294,13 @@ export function CarSettingsModal({
         <div className="flex justify-center pt-2.5 sm:hidden shrink-0">
           <div className="h-1 w-10 rounded-full bg-zinc-700" />
         </div>
-        <div className="flex items-center justify-between px-5 py-3.5 sm:py-4 border-b border-white/[0.06] shrink-0">
-          <div className="flex gap-1 p-1 rounded-full bg-[#171a21] ring-1 ring-white/[0.06] text-xs font-medium">
+        <div className="flex items-center justify-between px-5 py-3.5 sm:py-4 border-b border-[var(--separator)] shrink-0">
+          <div className="flex gap-1 p-1 rounded-full bg-[var(--surface-2)] ring-1 ring-[var(--separator)] text-xs font-medium">
             <button
               type="button"
               onClick={() => setTab("car")}
               className={`px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition ${
-                tab === "car" ? "bg-white/[0.12] text-white" : "text-zinc-400 hover:text-zinc-200"
+                tab === "car" ? "bg-[var(--surface)] text-[var(--label)] shadow-sm" : "text-[var(--label-2)] hover:text-[var(--label)]"
               }`}
             >
               <Car className="h-3.5 w-3.5" />
@@ -310,7 +310,7 @@ export function CarSettingsModal({
               type="button"
               onClick={() => setTab("family")}
               className={`px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition ${
-                tab === "family" ? "bg-white/[0.12] text-white" : "text-zinc-400 hover:text-zinc-200"
+                tab === "family" ? "bg-[var(--surface)] text-[var(--label)] shadow-sm" : "text-[var(--label-2)] hover:text-[var(--label)]"
               }`}
             >
               <Users className="h-3.5 w-3.5" />
@@ -322,7 +322,7 @@ export function CarSettingsModal({
             type="button"
             onClick={closeWithAnim}
             aria-label="Close"
-            className="h-8 w-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer"
+            className="h-8 w-8 rounded-lg hover:bg-[var(--surface-3)] flex items-center justify-center text-[var(--label-2)] hover:text-[var(--label)] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -330,7 +330,7 @@ export function CarSettingsModal({
 
         <div className="p-5 overflow-y-auto space-y-4">
           {statusMsg && (
-            <div className="rounded-xl bg-sky-500/10 border border-sky-500/30 px-3.5 py-2.5 text-xs text-sky-200">
+            <div className="rounded-xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 px-3.5 py-2.5 text-xs text-sky-200">
               {statusMsg}
             </div>
           )}
@@ -338,8 +338,8 @@ export function CarSettingsModal({
           {tab === "car" ? (
             <form onSubmit={saveCar} className="space-y-3.5">
               {/* Car Avatar Photo Uploader */}
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#171a21] ring-1 ring-white/[0.06]">
-                <div className="h-20 w-28 rounded-xl bg-zinc-900 border border-zinc-800 overflow-hidden flex items-center justify-center shrink-0 relative">
+              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[var(--surface-2)] ring-1 ring-[var(--separator)]">
+                <div className="h-20 w-28 rounded-xl bg-[var(--surface)] border border-[var(--separator)] overflow-hidden flex items-center justify-center shrink-0 relative">
                   {avatarPreview ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -355,15 +355,15 @@ export function CarSettingsModal({
                   )}
                 </div>
                 <div className="space-y-1.5 flex-1 min-w-0">
-                  <p className="text-xs font-medium text-zinc-200">
+                  <p className="text-xs font-medium text-[var(--label)]">
                     Car Photo / Avatar
                   </p>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-[11px] text-[var(--label-2)]">
                     Auto-compressed to ~45 KB WebP so all 3 car photos fit in
                     a fraction of a megabyte.
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                    <label className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                    <label className="px-3 py-1.5 rounded-lg apple-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
                       {avatarUploading ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
@@ -388,7 +388,7 @@ export function CarSettingsModal({
                         type="button"
                         disabled={avatarUploading}
                         onClick={handleRemoveAvatar}
-                        className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg bg-[var(--surface-3)] hover:bg-[var(--separator-strong)] text-xs text-[var(--label-2)] inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5 text-red-400" />
                         <span>Remove</span>
@@ -400,7 +400,7 @@ export function CarSettingsModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     Nickname
                   </label>
                   <input
@@ -410,11 +410,11 @@ export function CarSettingsModal({
                     onChange={(e) =>
                       setCarForm((f) => ({ ...f, nickname: e.target.value }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     Make (Brand)
                   </label>
                   <input
@@ -424,11 +424,11 @@ export function CarSettingsModal({
                     onChange={(e) =>
                       setCarForm((f) => ({ ...f, make: e.target.value }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     Model
                   </label>
                   <input
@@ -438,14 +438,14 @@ export function CarSettingsModal({
                     onChange={(e) =>
                       setCarForm((f) => ({ ...f, model: e.target.value }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     License Plate
                   </label>
                   <input
@@ -458,11 +458,11 @@ export function CarSettingsModal({
                         license_plate: e.target.value.toUpperCase(),
                       }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono uppercase"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono uppercase"
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     VIN (Serie Șasiu — for AI Auto-Match)
                   </label>
                   <input
@@ -476,11 +476,11 @@ export function CarSettingsModal({
                         vin: e.target.value.toUpperCase(),
                       }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono uppercase"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono uppercase"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     Year
                   </label>
                   <input
@@ -492,14 +492,14 @@ export function CarSettingsModal({
                         year: Number(e.target.value),
                       }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     Current Odometer (km)
                   </label>
                   <input
@@ -512,11 +512,11 @@ export function CarSettingsModal({
                         current_km: Number(e.target.value),
                       }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     Fuel
                   </label>
                   <select
@@ -524,7 +524,7 @@ export function CarSettingsModal({
                     onChange={(e) =>
                       setCarForm((f) => ({ ...f, fuel_type: e.target.value }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm"
                   >
                     <option value="petrol">Petrol (Benzină)</option>
                     <option value="diesel">Diesel (Motorină)</option>
@@ -535,7 +535,7 @@ export function CarSettingsModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     Oil Spec
                   </label>
                   <input
@@ -545,11 +545,11 @@ export function CarSettingsModal({
                     onChange={(e) =>
                       setCarForm((f) => ({ ...f, oil_spec: e.target.value }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     Tire Size
                   </label>
                   <input
@@ -559,14 +559,14 @@ export function CarSettingsModal({
                     onChange={(e) =>
                       setCarForm((f) => ({ ...f, tire_size: e.target.value }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     Service Interval (km)
                   </label>
                   <input
@@ -579,11 +579,11 @@ export function CarSettingsModal({
                         service_interval_km: Number(e.target.value),
                       }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     Interval (Months)
                   </label>
                   <input
@@ -597,11 +597,11 @@ export function CarSettingsModal({
                         service_interval_months: Number(e.target.value),
                       }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
+                  <label className="block text-xs text-[var(--label-2)] mb-1">
                     Accent Color
                   </label>
                   <input
@@ -613,23 +613,23 @@ export function CarSettingsModal({
                         accent_color: e.target.value,
                       }))
                     }
-                    className="h-9 w-full rounded-xl bg-zinc-950 border border-zinc-800 p-1 cursor-pointer"
+                    className="h-9 w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] p-1 cursor-pointer"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
+              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--separator)]">
                 <button
                   type="button"
                   onClick={closeWithAnim}
-                  className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-medium cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[var(--surface-3)] text-xs font-medium cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 rounded-xl bg-zinc-100 text-zinc-950 text-xs font-semibold cursor-pointer"
+                  className="px-5 py-2 rounded-xl apple-btn-primary text-xs font-semibold cursor-pointer"
                 >
                   {saving ? "Saving…" : "Save Car Details"}
                 </button>
@@ -637,13 +637,13 @@ export function CarSettingsModal({
             </form>
           ) : (
             <form onSubmit={saveFamily} className="space-y-4">
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-[var(--label-2)]">
                 Strictly 3 separate accounts:{" "}
-                <strong className="text-zinc-200">
+                <strong className="text-[var(--label)]">
                   Rareș, Claudiu, and Mirela
                 </strong>
                 . Public registration is disabled — clicking{" "}
-                <strong className="text-zinc-200">
+                <strong className="text-[var(--label)]">
                   Send Digest &amp; Register Links
                 </strong>{" "}
                 emails the garage status digest plus a private 7-day
@@ -654,17 +654,17 @@ export function CarSettingsModal({
                 {membersForm.map((m, idx) => (
                   <div
                     key={m.id}
-                    className="rounded-2xl bg-[#171a21] ring-1 ring-white/[0.06] p-4 space-y-2.5"
+                    className="rounded-2xl bg-[var(--surface-2)] ring-1 ring-[var(--separator)] p-4 space-y-2.5"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold tracking-wide text-sky-400">
+                      <span className="text-xs font-semibold tracking-wide text-[var(--accent)]">
                         {m.display_name || `User ${idx + 1}`}
                       </span>
                       <span
                         className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
                           m.isClaimed
-                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                            : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                            ? "bg-[var(--green-soft)] text-[var(--green)] border-[var(--green-border)]"
+                            : "bg-[var(--orange-soft)] text-[var(--orange)] border-[var(--orange-border)]"
                         }`}
                       >
                         {m.isClaimed
@@ -687,10 +687,10 @@ export function CarSettingsModal({
                           )
                         }
                         placeholder="User Name"
-                        className="rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-1.5 text-xs"
+                        className="rounded-lg bg-[var(--surface)] border border-[var(--separator)] px-3 py-1.5 text-xs"
                       />
                       <div className="relative">
-                        <Mail className="h-3.5 w-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <Mail className="h-3.5 w-3.5 text-[var(--label-3)] absolute left-2.5 top-1/2 -translate-y-1/2" />
                         <input
                           type="email"
                           readOnly={m.isClaimed}
@@ -710,9 +710,9 @@ export function CarSettingsModal({
                             )
                           }
                           placeholder="user@email.com"
-                          className={`w-full rounded-lg bg-zinc-900 border border-zinc-800 pl-8 pr-2.5 py-1.5 text-xs ${
+                          className={`w-full rounded-lg bg-[var(--surface)] border border-[var(--separator)] pl-8 pr-2.5 py-1.5 text-xs ${
                             m.isClaimed
-                              ? "text-zinc-400 cursor-not-allowed"
+                              ? "text-[var(--label-2)] cursor-not-allowed"
                               : ""
                           }`}
                         />
@@ -731,7 +731,7 @@ export function CarSettingsModal({
                             )
                           )
                         }
-                        className="rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1.5 text-xs"
+                        className="rounded-lg bg-[var(--surface)] border border-[var(--separator)] px-2.5 py-1.5 text-xs"
                       >
                         {cars.map((c) => (
                           <option key={c.id} value={c.id}>
@@ -741,7 +741,7 @@ export function CarSettingsModal({
                       </select>
                     </div>
 
-                    <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                    <label className="inline-flex items-center gap-2 text-xs text-[var(--label-2)] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={m.notify_email}
@@ -756,7 +756,7 @@ export function CarSettingsModal({
                         }
                         className="accent-sky-400"
                       />
-                      <Bell className="h-3.5 w-3.5 text-zinc-400" />
+                      <Bell className="h-3.5 w-3.5 text-[var(--label-2)]" />
                       <span>
                         Send 30 / 14 / 7 / 1-day expiration emails (ITP, RCA,
                         Rovinietă &amp; Service)
@@ -766,14 +766,14 @@ export function CarSettingsModal({
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--separator)]">
                 <button
                   type="button"
                   disabled={sendingDigest}
                   onClick={triggerTestDigest}
-                  className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-[var(--surface-3)] hover:bg-[var(--separator-strong)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Send className="h-3.5 w-3.5 text-sky-400" />
+                  <Send className="h-3.5 w-3.5 text-[var(--accent)]" />
                   {sendingDigest
                     ? "Sending…"
                     : membersForm.some((m) => !m.isClaimed)
@@ -784,7 +784,7 @@ export function CarSettingsModal({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 rounded-xl bg-zinc-100 text-zinc-950 text-xs font-semibold cursor-pointer"
+                  className="px-5 py-2 rounded-xl apple-btn-primary text-xs font-semibold cursor-pointer"
                 >
                   {saving ? "Saving…" : "Save Users & Defaults"}
                 </button>

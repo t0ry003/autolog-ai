@@ -71,11 +71,12 @@ export function AnimatedSheet({
     <div
       role="dialog"
       aria-modal="true"
-      className={`fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end ${
+      className={`fixed inset-0 z-50 backdrop-blur-sm flex items-end ${
         mobileOnly ? "sm:hidden" : "sm:items-center sm:p-4"
       } justify-center p-0 overflow-y-auto ${
         closing ? "anim-backdrop-out" : "anim-backdrop"
       }`}
+      style={{ backgroundColor: "var(--scrim)" }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) requestClose();
       }}
@@ -83,11 +84,12 @@ export function AnimatedSheet({
       <div
         className={`w-full ${
           mobileOnly ? "" : maxWidthClass
-        } bg-[#101216] ring-1 ring-white/[0.09] rounded-t-[28px] ${
-          mobileOnly ? "rounded-b-none" : "sm:rounded-3xl max-h-[92vh]"
-        } shadow-[0_24px_64px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden safe-pb ${
+        } bg-[var(--surface)] text-[var(--label)] rounded-t-[28px] ${
+          mobileOnly ? "rounded-b-none" : "sm:rounded-[24px] max-h-[92vh]"
+        } flex flex-col overflow-hidden safe-pb ${
           closing ? "anim-sheet-out" : "anim-sheet"
         }`}
+        style={{ boxShadow: "var(--shadow-elevated)" }}
       >
         {children(requestClose)}
       </div>

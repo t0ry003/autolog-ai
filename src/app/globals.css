@@ -1,32 +1,184 @@
 @import "tailwindcss";
 
-:root {
+/* ─── Apple System Light Theme (Default) ─── */
+:root,
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2f2f7;
+  --sidebar-bg: #f7f7fa;
+  --surface: #ffffff;
+  --surface-2: #f4f4f8;
+  --surface-3: #e8e8ee;
+  --surface-hover: #f8f8fb;
+  --label: #1c1c1e;
+  --label-2: #5c5c63;
+  --label-3: #8e8e93;
+  --separator: rgba(60, 60, 67, 0.12);
+  --separator-strong: rgba(60, 60, 67, 0.2);
+  --accent: #007aff;
+  --accent-hover: #0066d6;
+  --accent-soft: rgba(0, 122, 255, 0.1);
+  --accent-fg: #ffffff;
+  --green: #248a3d;
+  --green-soft: rgba(52, 199, 89, 0.14);
+  --green-border: rgba(52, 199, 89, 0.35);
+  --orange: #c93400;
+  --orange-soft: rgba(255, 149, 0, 0.14);
+  --orange-border: rgba(255, 149, 0, 0.38);
+  --red: #d70015;
+  --red-soft: rgba(255, 59, 48, 0.12);
+  --red-border: rgba(255, 59, 48, 0.32);
+  --glass: rgba(249, 249, 251, 0.84);
+  --glass-border: rgba(60, 60, 67, 0.14);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(60, 60, 67, 0.08);
+  --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(60, 60, 67, 0.1);
+  --shadow-dock: 0 10px 30px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(60, 60, 67, 0.12);
+  --skeleton-a: rgba(60, 60, 67, 0.07);
+  --skeleton-b: rgba(60, 60, 67, 0.14);
+  --scrim: rgba(0, 0, 0, 0.35);
+}
+
+/* ─── Apple System Dark Theme (OLED) ─── */
+html[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #060709;
-  --surface-1: #101216;
-  --surface-2: #171a21;
-  --surface-3: #20242d;
-  --hairline: rgba(255, 255, 255, 0.065);
-  --accent: #38bdf8;
-  --accent-emerald: #34d399;
+  --bg: #000000;
+  --sidebar-bg: #111113;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --surface-3: #3a3a3c;
+  --surface-hover: #242426;
+  --label: #ffffff;
+  --label-2: #aeaeb2;
+  --label-3: #8e8e93;
+  --separator: rgba(255, 255, 255, 0.1);
+  --separator-strong: rgba(255, 255, 255, 0.18);
+  --accent: #0a84ff;
+  --accent-hover: #409cff;
+  --accent-soft: rgba(10, 132, 255, 0.16);
+  --accent-fg: #ffffff;
+  --green: #30d158;
+  --green-soft: rgba(48, 209, 88, 0.15);
+  --green-border: rgba(48, 209, 88, 0.35);
+  --orange: #ff9f0a;
+  --orange-soft: rgba(255, 159, 10, 0.16);
+  --orange-border: rgba(255, 159, 10, 0.38);
+  --red: #ff453a;
+  --red-soft: rgba(255, 69, 58, 0.16);
+  --red-border: rgba(255, 69, 58, 0.35);
+  --glass: rgba(28, 28, 30, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  --shadow-elevated: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+  --shadow-dock: 0 14px 36px rgba(0, 0, 0, 0.65), 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+  --skeleton-a: rgba(255, 255, 255, 0.05);
+  --skeleton-b: rgba(255, 255, 255, 0.11);
+  --scrim: rgba(0, 0, 0, 0.62);
 }
 
 html,
 body {
-  background-color: var(--canvas);
-  color: #f4f4f5;
+  background-color: var(--bg);
+  color: var(--label);
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont,
-    "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 .font-mono {
   font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo,
     Monaco, Consolas, monospace;
+}
+
+/* ─── Apple Reusable Surface Primitives ─── */
+.apple-card {
+  background-color: var(--surface);
+  box-shadow: var(--shadow-card);
+  border-radius: 20px;
+}
+
+.apple-card-elevated {
+  background-color: var(--surface);
+  box-shadow: var(--shadow-elevated);
+  border-radius: 24px;
+}
+
+.apple-inset {
+  background-color: var(--surface-2);
+  border-radius: 14px;
+}
+
+.apple-glass {
+  background-color: var(--glass);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+
+.apple-dock {
+  background-color: var(--glass);
+  backdrop-filter: blur(30px) saturate(190%);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  box-shadow: var(--shadow-dock);
+}
+
+.apple-divider {
+  border-color: var(--separator);
+}
+
+.apple-btn-primary {
+  background-color: var(--accent);
+  color: var(--accent-fg);
+  border-radius: 9999px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+}
+.apple-btn-primary:hover {
+  background-color: var(--accent-hover);
+}
+.apple-btn-primary:active {
+  transform: scale(0.97);
+}
+
+.apple-btn-secondary {
+  background-color: var(--surface-2);
+  color: var(--label);
+  border-radius: 9999px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.apple-btn-secondary:hover {
+  background-color: var(--surface-3);
+}
+.apple-btn-secondary:active {
+  transform: scale(0.97);
+}
+
+.apple-status-ok {
+  background-color: var(--green-soft);
+  color: var(--green);
+  border: 1px solid var(--green-border);
+}
+
+.apple-status-warn {
+  background-color: var(--orange-soft);
+  color: var(--orange);
+  border: 1px solid var(--orange-border);
+}
+
+.apple-status-bad {
+  background-color: var(--red-soft);
+  color: var(--red);
+  border: 1px solid var(--red-border);
+}
+
+.apple-status-muted {
+  background-color: var(--surface-2);
+  color: var(--label-2);
+  border: 1px solid var(--separator);
 }
 
 .no-scrollbar {
@@ -45,23 +197,7 @@ body {
   padding-top: env(safe-area-inset-top);
 }
 
-.app-surface {
-  background-color: var(--surface-1);
-  box-shadow: inset 0 0 0 1px var(--hairline);
-}
-
-.app-surface-elevated {
-  background-color: var(--surface-1);
-  box-shadow: inset 0 0 0 1px var(--hairline),
-    0 14px 40px rgba(0, 0, 0, 0.45);
-}
-
-.app-glass {
-  background-color: rgba(10, 12, 16, 0.88);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-}
-
+/* ─── Smooth Spring-Like Motion ─── */
 @keyframes fade-up {
   from {
     opacity: 0;
@@ -156,11 +292,11 @@ body {
 }
 
 .anim-enter {
-  animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-car-swap {
-  animation: view-swap 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: view-swap 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-backdrop {
@@ -172,7 +308,7 @@ body {
 }
 
 .anim-sheet {
-  animation: sheet-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-sheet-out {
@@ -181,7 +317,7 @@ body {
 
 @media (min-width: 640px) {
   .anim-sheet {
-    animation: modal-pop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: modal-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .anim-sheet-out {
     animation: modal-out 0.18s ease-in both;
@@ -191,9 +327,9 @@ body {
 .skeleton {
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.04) 0%,
-    rgba(255, 255, 255, 0.09) 50%,
-    rgba(255, 255, 255, 0.04) 100%
+    var(--skeleton-a) 0%,
+    var(--skeleton-b) 50%,
+    var(--skeleton-a) 100%
   );
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.5s ease-in-out infinite;

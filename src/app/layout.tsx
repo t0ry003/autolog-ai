@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
     "Private AI-powered car maintenance, Romanian ITP, RCA, Rovinietă & service history cloud tracker for Rareș, Claudiu, and Mirela.",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "Miracol AutoLog",
   },
   icons: {
@@ -36,7 +37,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#060709",
+  themeColor: "#f2f2f7",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -50,12 +51,21 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#060709] text-zinc-100 font-sans selection:bg-sky-500/30 selection:text-sky-100">
+      <body className="min-h-full font-sans selection:bg-blue-500/20">
         <script
           dangerouslySetInnerHTML={{
             __html: `
+              (function() {
+                try {
+                  var p = localStorage.getItem('miracol-theme') || 'system';
+                  var d = p === 'dark' || (p === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                  document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+                  document.documentElement.classList.toggle('dark', d);
+                } catch (e) {}
+              })();
               window.addEventListener('beforeinstallprompt', function(e) {
                 e.preventDefault();
                 window.__miracolInstallPrompt = e;
@@ -67,7 +77,7 @@ export default function RootLayout({
             `,
           }}
         />
-        {children}
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

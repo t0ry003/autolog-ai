@@ -67,39 +67,39 @@ export const SERVICE_CATEGORY_META: Record<
 > = {
   scheduled: {
     label: "Revizie (Ulei & Filtre)",
-    badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+    badgeClass: "apple-status-muted",
   },
   brakes: {
     label: "Frâne (Plăcuțe / Discuri)",
-    badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    badgeClass: "apple-status-warn",
   },
   tires: {
     label: "Anvelope / Geometrie",
-    badgeClass: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+    badgeClass: "apple-status-muted",
   },
   suspension: {
     label: "Suspensie / Direcție",
-    badgeClass: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
+    badgeClass: "apple-status-muted",
   },
   timing: {
     label: "Distribuție / Transmisie",
-    badgeClass: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+    badgeClass: "apple-status-bad",
   },
   battery_electrical: {
     label: "Baterie / Electrică",
-    badgeClass: "bg-yellow-500/15 text-yellow-300 border-yellow-500/30",
+    badgeClass: "apple-status-warn",
   },
   body_paint: {
     label: "Tinichigerie / Vopsitorie",
-    badgeClass: "bg-pink-500/15 text-pink-300 border-pink-500/30",
+    badgeClass: "apple-status-muted",
   },
   repair: {
     label: "Reparație Mecanică",
-    badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+    badgeClass: "apple-status-ok",
   },
   other: {
     label: "Alte Lucrări",
-    badgeClass: "bg-zinc-500/15 text-zinc-300 border-zinc-500/30",
+    badgeClass: "apple-status-muted",
   },
 };
 
@@ -132,47 +132,47 @@ export function expiryTone(days: number | null): {
     return {
       status: "missing",
       label: "Not set",
-      pillClass: "bg-zinc-800 text-zinc-400 border-zinc-700",
-      cardBorderClass: "border-zinc-800/90",
+      pillClass: "apple-status-muted",
+      cardBorderClass: "",
     };
   }
   if (days < 0) {
     return {
       status: "expired",
       label: `Expired ${Math.abs(days)}d ago`,
-      pillClass: "bg-red-500/15 text-red-300 border-red-500/40",
-      cardBorderClass: "border-red-500/45",
+      pillClass: "apple-status-bad",
+      cardBorderClass: "",
     };
   }
   if (days === 0) {
     return {
       status: "expired",
       label: "Expires today!",
-      pillClass: "bg-red-500/20 text-red-200 border-red-500/50",
-      cardBorderClass: "border-red-500/50",
+      pillClass: "apple-status-bad",
+      cardBorderClass: "",
     };
   }
   if (days <= 14) {
     return {
       status: "urgent",
       label: `${days}d left`,
-      pillClass: "bg-amber-500/20 text-amber-200 border-amber-500/45",
-      cardBorderClass: "border-amber-500/40",
+      pillClass: "apple-status-warn",
+      cardBorderClass: "",
     };
   }
   if (days <= 30) {
     return {
       status: "soon",
       label: `${days}d left`,
-      pillClass: "bg-yellow-500/15 text-yellow-200 border-yellow-500/35",
-      cardBorderClass: "border-yellow-500/30",
+      pillClass: "apple-status-warn",
+      cardBorderClass: "",
     };
   }
   return {
     status: "valid",
     label: `${days}d left`,
-    pillClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-    cardBorderClass: "border-zinc-800/90",
+    pillClass: "apple-status-ok",
+    cardBorderClass: "",
   };
 }
 

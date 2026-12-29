@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ThemeIconButton } from "@/components/ThemeProvider";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -42,36 +43,33 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#060709] text-zinc-100 flex flex-col items-center justify-center px-5 py-12 relative overflow-hidden">
-      {/* Subtle Ambient Cockpit Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10"
-        style={{
-          background:
-            "radial-gradient(520px 320px at 50% -10%, rgba(56,189,248,0.14), transparent 72%), radial-gradient(420px 260px at 85% 95%, rgba(52,211,153,0.06), transparent 70%)",
-        }}
-      />
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--label)] flex flex-col items-center justify-center px-5 py-12 relative">
+      <div className="fixed top-4 right-4 z-10 safe-pt">
+        <ThemeIconButton />
+      </div>
 
-      <div className="w-full max-w-[390px] anim-enter space-y-8">
+      <div className="w-full max-w-[380px] anim-enter space-y-7">
         {/* Centered App Emblem + Title */}
         <div className="flex flex-col items-center text-center space-y-4">
-          <BrandLogo className="h-16 w-16 drop-shadow-[0_12px_28px_rgba(56,189,248,0.18)]" />
+          <BrandLogo className="h-[68px] w-[68px] drop-shadow-md" />
           <div className="space-y-1">
-            <h1 className="text-[26px] font-bold tracking-tight text-white">
+            <h1 className="text-[28px] font-bold tracking-tight text-[var(--label)] leading-tight">
               Miracol AutoLog
             </h1>
-            <p className="text-[13px] text-zinc-400">
-              Private 3-car maintenance, ITP &amp; insurance vault
+            <p className="text-[14px] text-[var(--label-2)]">
+              Private 3-car service, ITP &amp; insurance vault
             </p>
           </div>
         </div>
 
-        {/* iOS Inset Grouped Sign-In Form */}
+        {/* Apple Inset Grouped Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="app-surface rounded-3xl overflow-hidden divide-y divide-white/[0.06]">
-            <label className="flex items-center gap-3 px-4 h-[54px] cursor-text focus-within:bg-white/[0.03] transition">
-              <Mail className="h-4 w-4 text-zinc-500 shrink-0" />
+          <div className="apple-card overflow-hidden">
+            <label
+              className="flex items-center gap-3 px-4 h-[52px] cursor-text border-b transition focus-within:bg-[var(--surface-hover)]"
+              style={{ borderColor: "var(--separator)" }}
+            >
+              <Mail className="h-4 w-4 text-[var(--label-3)] shrink-0" />
               <input
                 type="email"
                 required
@@ -81,12 +79,12 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Email address"
                 aria-label="Email address"
-                className="w-full bg-transparent text-base sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none"
+                className="w-full bg-transparent text-base sm:text-[15px] text-[var(--label)] placeholder:text-[var(--label-3)] focus:outline-none"
               />
             </label>
 
-            <div className="flex items-center gap-3 px-4 h-[54px] focus-within:bg-white/[0.03] transition">
-              <Lock className="h-4 w-4 text-zinc-500 shrink-0" />
+            <div className="flex items-center gap-3 px-4 h-[52px] transition focus-within:bg-[var(--surface-hover)]">
+              <Lock className="h-4 w-4 text-[var(--label-3)] shrink-0" />
               <input
                 type={showPassword ? "text" : "password"}
                 required
@@ -96,13 +94,13 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password"
                 aria-label="Password"
-                className="w-full bg-transparent text-base sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none"
+                className="w-full bg-transparent text-base sm:text-[15px] text-[var(--label)] placeholder:text-[var(--label-3)] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="h-8 w-8 rounded-full hover:bg-white/[0.08] flex items-center justify-center text-zinc-500 hover:text-zinc-200 cursor-pointer shrink-0 transition"
+                className="h-8 w-8 rounded-full hover:bg-[var(--surface-2)] flex items-center justify-center text-[var(--label-3)] hover:text-[var(--label)] cursor-pointer shrink-0 transition"
               >
                 {showPassword ? (
                   <EyeOff className="h-4 w-4" />
@@ -116,7 +114,7 @@ export default function LoginPage() {
           {errorText && (
             <div
               role="alert"
-              className="rounded-2xl px-4 py-3 text-xs font-medium bg-red-500/12 ring-1 ring-red-400/25 text-red-200 text-center"
+              className="apple-status-bad rounded-2xl px-4 py-3 text-xs font-medium text-center"
             >
               {errorText}
             </div>
@@ -125,7 +123,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full h-[50px] rounded-full bg-sky-400 hover:bg-sky-300 active:scale-[0.98] disabled:opacity-60 text-[#060709] font-semibold text-[15px] flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition cursor-pointer"
+            className="apple-btn-primary w-full h-[50px] text-[15px] flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer shadow-sm"
           >
             {loading ? (
               <>
@@ -141,14 +139,14 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Quiet Footer Note */}
-        <div className="flex flex-col items-center gap-2 text-center pt-2">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-400 bg-white/[0.04] ring-1 ring-white/[0.06] px-3 py-1 rounded-full">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+        {/* Quiet Footer */}
+        <div className="flex flex-col items-center gap-2 text-center pt-1">
+          <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--label-2)] bg-[var(--surface)] px-3.5 py-1 rounded-full" style={{ boxShadow: "var(--shadow-card)" }}>
+            <ShieldCheck className="h-3.5 w-3.5 text-[var(--green)]" />
             <span>Rareș · Claudiu · Mirela</span>
           </div>
-          <p className="text-[11px] text-zinc-500 max-w-[300px] leading-relaxed">
-            Invite-only access. First-time accounts activate via the personal link inside the email digest.
+          <p className="text-[12px] text-[var(--label-3)] max-w-[290px] leading-relaxed">
+            Invite-only family vault. Unactivated accounts receive their setup link by email.
           </p>
         </div>
       </div>

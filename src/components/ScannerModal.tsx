@@ -465,20 +465,20 @@ export function ScannerModal({
         <div className="flex justify-center pt-2.5 sm:hidden shrink-0">
           <div className="h-1 w-10 rounded-full bg-zinc-700" />
         </div>
-        <div className="flex items-center justify-between px-5 py-3.5 sm:py-4 border-b border-white/[0.06] shrink-0">
+        <div className="flex items-center justify-between px-5 py-3.5 sm:py-4 border-b border-[var(--separator)] shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center">
-              <Sparkles className="h-4 w-4 text-sky-400" />
+            <div className="h-8 w-8 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center">
+              <Sparkles className="h-4 w-4 text-[var(--accent)]" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-zinc-100">
+              <h2 className="text-sm font-semibold text-[var(--label)]">
                 {step === "upload"
                   ? "AI Receipt & Document Scanner (Text-Only Vault)"
                   : step === "extracting"
                   ? "Extracting Text & Fields with Gemini…"
                   : "Review Extracted Data & Save Text"}
               </h2>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[11px] text-[var(--label-2)]">
                 Extracts all text, dates, VIN &amp; costs — discards heavy file
                 after scan
               </p>
@@ -488,7 +488,7 @@ export function ScannerModal({
             {quota && (
               <span
                 title={`Hard $0 Free-Tier Shield: ${quota.dailyUsed}/${quota.dailyLimit} daily scans, ${quota.monthlyUsed}/${quota.monthlyLimit} monthly scans`}
-                className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"
+                className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-full bg-[var(--green-soft)] border border-[var(--green-border)] text-[var(--green)]"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>
@@ -500,7 +500,7 @@ export function ScannerModal({
               type="button"
               onClick={closeWithAnim}
               aria-label="Close"
-              className="h-8 w-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer"
+              className="h-8 w-8 rounded-lg hover:bg-[var(--surface-3)] flex items-center justify-center text-[var(--label-2)] hover:text-[var(--label)] cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -509,14 +509,14 @@ export function ScannerModal({
 
         <div className="p-5 overflow-y-auto space-y-5">
           {errorMsg && (
-            <div className="rounded-2xl bg-amber-500/10 border border-amber-500/35 p-4 text-xs text-amber-100 space-y-3">
+            <div className="rounded-2xl bg-[var(--orange-soft)] border border-[var(--orange-border)] p-4 text-xs text-[var(--label)] space-y-3">
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                <AlertTriangle className="h-4 w-4 text-[var(--orange)] shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
-                  <p className="font-semibold text-amber-200">
+                  <p className="font-semibold text-[var(--orange)]">
                     Couldn&apos;t finish scanning this document
                   </p>
-                  <p className="text-amber-100/85 leading-relaxed">{errorMsg}</p>
+                  <p className="text-[var(--label-2)] leading-relaxed">{errorMsg}</p>
                 </div>
               </div>
               {step === "upload" && (canRetry || lastPagesRef.current.length > 0) && (
@@ -542,7 +542,7 @@ export function ScannerModal({
                       setDraft(emptyDraft(initialCarId, presetComplianceType ? "compliance" : "service", presetComplianceType));
                       setStep("review");
                     }}
-                    className="h-8 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-medium cursor-pointer transition"
+                    className="h-8 px-3 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] border border-[var(--separator-strong)] text-[var(--label)] font-medium cursor-pointer transition"
                   >
                     Enter Manually
                   </button>
@@ -554,7 +554,7 @@ export function ScannerModal({
           {step === "upload" && (
             <div className="space-y-4">
               {queuedPages.length === 0 ? (
-                <label className="block border border-dashed border-white/[0.15] hover:border-sky-400/70 rounded-3xl p-8 text-center cursor-pointer bg-[#171a21]/80 transition">
+                <label className="block border border-dashed border-[var(--separator-strong)] hover:border-sky-400/70 rounded-3xl p-8 text-center cursor-pointer bg-[var(--surface-2)] transition">
                   <input
                     type="file"
                     accept="image/*,application/pdf"
@@ -565,40 +565,40 @@ export function ScannerModal({
                       e.target.value = "";
                     }}
                   />
-                  <div className="mx-auto h-12 w-12 rounded-2xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-center mb-3">
+                  <div className="mx-auto h-12 w-12 rounded-2xl bg-[var(--accent-soft)] border border-sky-500/25 flex items-center justify-center mb-3">
                     {preparingPages ? (
-                      <Loader2 className="h-6 w-6 text-sky-400 animate-spin" />
+                      <Loader2 className="h-6 w-6 text-[var(--accent)] animate-spin" />
                     ) : (
-                      <Camera className="h-6 w-6 text-sky-400" />
+                      <Camera className="h-6 w-6 text-[var(--accent)]" />
                     )}
                   </div>
-                  <p className="text-sm font-medium text-zinc-100">
+                  <p className="text-sm font-medium text-[var(--label)]">
                     Snap photos or choose PDF pages (up to {MAX_SCAN_PAGES})
                   </p>
-                  <p className="text-xs text-zinc-400 mt-1 max-w-md mx-auto">
+                  <p className="text-xs text-[var(--label-2)] mt-1 max-w-md mx-auto">
                     Attach 1–{MAX_SCAN_PAGES} pages of the <strong>same</strong>{" "}
                     service invoice, RCA, CASCO, or ITP — Gemini reads them all
                     together as <strong>1 single document</strong>.
                   </p>
-                  <span className="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-xl bg-zinc-100 text-zinc-950 text-xs font-semibold">
+                  <span className="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-xl apple-btn-primary text-xs font-semibold">
                     <Upload className="h-3.5 w-3.5" />
                     Select / Snap Page(s)
                   </span>
                 </label>
               ) : (
-                <div className="rounded-3xl bg-[#171a21] ring-1 ring-white/[0.06] p-4 space-y-4">
+                <div className="rounded-3xl bg-[var(--surface-2)] ring-1 ring-[var(--separator)] p-4 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <p className="text-xs font-semibold text-zinc-100">
+                      <p className="text-xs font-semibold text-[var(--label)]">
                         {queuedPages.length} / {MAX_SCAN_PAGES} pages ready (1
                         document)
                       </p>
-                      <p className="text-[11px] text-zinc-400">
+                      <p className="text-[11px] text-[var(--label-2)]">
                         Add every page of this service, RCA, CASCO, or ITP
                         before scanning.
                       </p>
                     </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 shrink-0">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--green-soft)] border border-[var(--green-border)] text-[var(--green)] shrink-0">
                       1 AI scan
                     </span>
                   </div>
@@ -607,7 +607,7 @@ export function ScannerModal({
                     {queuedPages.map((page, idx) => (
                       <div
                         key={page.id}
-                        className="relative rounded-xl bg-zinc-900 border border-zinc-800 overflow-hidden aspect-[3/4] flex items-center justify-center group"
+                        className="relative rounded-xl bg-[var(--surface)] border border-[var(--separator)] overflow-hidden aspect-[3/4] flex items-center justify-center group"
                       >
                         {page.previewUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -617,14 +617,14 @@ export function ScannerModal({
                             className="h-full w-full object-cover"
                           />
                         ) : (
-                          <div className="flex flex-col items-center gap-1 text-sky-400 px-2 text-center">
+                          <div className="flex flex-col items-center gap-1 text-[var(--accent)] px-2 text-center">
                             <FileText className="h-6 w-6" />
-                            <span className="text-[10px] text-zinc-400 truncate max-w-full">
+                            <span className="text-[10px] text-[var(--label-2)] truncate max-w-full">
                               PDF
                             </span>
                           </div>
                         )}
-                        <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-mono text-zinc-100">
+                        <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-mono text-[var(--label)]">
                           P{idx + 1}
                         </span>
                         <button
@@ -639,7 +639,7 @@ export function ScannerModal({
                     ))}
 
                     {queuedPages.length < MAX_SCAN_PAGES && (
-                      <label className="rounded-xl border-2 border-dashed border-zinc-700 hover:border-sky-400/70 bg-zinc-900/50 aspect-[3/4] flex flex-col items-center justify-center gap-1 text-zinc-400 hover:text-sky-300 cursor-pointer transition">
+                      <label className="rounded-xl border-2 border-dashed border-[var(--separator-strong)] hover:border-sky-400/70 bg-[var(--surface)] aspect-[3/4] flex flex-col items-center justify-center gap-1 text-[var(--label-2)] hover:text-[var(--accent)] cursor-pointer transition">
                         <input
                           type="file"
                           accept="image/*,application/pdf"
@@ -651,7 +651,7 @@ export function ScannerModal({
                           }}
                         />
                         {preparingPages ? (
-                          <Loader2 className="h-5 w-5 animate-spin text-sky-400" />
+                          <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
                         ) : (
                           <Plus className="h-5 w-5" />
                         )}
@@ -662,8 +662,8 @@ export function ScannerModal({
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/80">
-                    <label className="h-9 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--separator)]">
+                    <label className="h-9 px-3 rounded-xl bg-[var(--surface-3)] hover:bg-[var(--separator-strong)] text-[var(--label)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition">
                       <input
                         type="file"
                         accept="image/*,application/pdf"
@@ -687,7 +687,7 @@ export function ScannerModal({
                       type="button"
                       onClick={() => runExtraction(queuedPages)}
                       disabled={preparingPages}
-                      className="h-9 px-4 rounded-xl bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition"
+                      className="h-9 px-4 rounded-xl apple-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       <span>
@@ -700,7 +700,7 @@ export function ScannerModal({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/80 text-xs text-zinc-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--separator)] text-xs text-[var(--label-2)]">
                 <span>No receipt photo handy?</span>
                 <div className="flex gap-2">
                   <button
@@ -709,7 +709,7 @@ export function ScannerModal({
                       setDraft(emptyDraft(initialCarId, "compliance"));
                       setStep("review");
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[var(--surface-3)] hover:bg-[var(--separator-strong)] text-[var(--label)] cursor-pointer"
                   >
                     + Manual ITP / RCA / Expiry
                   </button>
@@ -719,7 +719,7 @@ export function ScannerModal({
                       setDraft(emptyDraft(initialCarId, "service"));
                       setStep("review");
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[var(--surface-3)] hover:bg-[var(--separator-strong)] text-[var(--label)] cursor-pointer"
                   >
                     + Manual Service Log
                   </button>
@@ -730,15 +730,15 @@ export function ScannerModal({
 
           {step === "extracting" && (
             <div className="py-14 text-center space-y-3">
-              <Loader2 className="h-8 w-8 text-sky-400 animate-spin mx-auto" />
-              <p className="text-sm font-medium text-zinc-100">
+              <Loader2 className="h-8 w-8 text-[var(--accent)] animate-spin mx-auto" />
+              <p className="text-sm font-medium text-[var(--label)]">
                 Reading{" "}
                 {queuedPages.length > 1
                   ? `${queuedPages.length} pages together as 1 document`
                   : "VIN, license plate, dates, costs & text"}{" "}
                 with Gemini…
               </p>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-[var(--label-2)]">
                 Processed in memory — zero file storage consumed
               </p>
             </div>
@@ -747,8 +747,8 @@ export function ScannerModal({
           {step === "review" && (
             <form onSubmit={handleSave} className="space-y-4">
               {queuedPages.length > 0 && draft.confidence < 0.65 && (
-                <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 text-xs text-amber-200 flex items-center gap-2">
-                  <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                <div className="rounded-xl bg-[var(--orange-soft)] border border-[var(--orange-border)] px-3.5 py-2.5 text-xs text-[var(--orange)] flex items-center gap-2">
+                  <AlertTriangle className="h-3.5 w-3.5 text-[var(--orange)] shrink-0" />
                   <span>
                     One or more pages were a little hard to read — please
                     double-check the dates and total before saving.
@@ -756,7 +756,7 @@ export function ScannerModal({
                 </div>
               )}
               {queuedPages.length > 0 && (
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800">
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--separator)]">
                   <div className="flex items-center gap-1.5 shrink-0">
                     {queuedPages.slice(0, 3).map((page, idx) =>
                       page.previewUrl ? (
@@ -765,25 +765,25 @@ export function ScannerModal({
                           key={page.id}
                           src={page.previewUrl}
                           alt={`Page ${idx + 1}`}
-                          className="h-14 w-11 rounded-lg object-cover border border-zinc-800"
+                          className="h-14 w-11 rounded-lg object-cover border border-[var(--separator)]"
                         />
                       ) : (
                         <div
                           key={page.id}
-                          className="h-14 w-11 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center"
+                          className="h-14 w-11 rounded-lg bg-[var(--surface)] border border-[var(--separator)] flex items-center justify-center"
                         >
-                          <FileText className="h-5 w-5 text-sky-400" />
+                          <FileText className="h-5 w-5 text-[var(--accent)]" />
                         </div>
                       )
                     )}
                     {queuedPages.length > 3 && (
-                      <span className="h-14 px-2 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-[11px] font-mono text-zinc-400">
+                      <span className="h-14 px-2 rounded-lg bg-[var(--surface)] border border-[var(--separator)] flex items-center justify-center text-[11px] font-mono text-[var(--label-2)]">
                         +{queuedPages.length - 3}
                       </span>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-300">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--green)]">
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">
                         {queuedPages.length === 1
@@ -792,11 +792,11 @@ export function ScannerModal({
                         (not stored)
                       </span>
                     </div>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                    <p className="text-[11px] text-[var(--label-2)] mt-0.5">
                       {draft.match_reason}
                     </p>
                     {(draft.detected_vin || draft.detected_plate) && (
-                      <p className="text-[11px] font-mono text-sky-300 mt-0.5">
+                      <p className="text-[11px] font-mono text-[var(--accent)] mt-0.5">
                         {[
                           draft.detected_plate &&
                             `Plate: ${draft.detected_plate}`,
@@ -812,10 +812,10 @@ export function ScannerModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1">
+                  <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                     Record Type
                   </label>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-950 border border-zinc-800 text-xs">
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] text-xs">
                     <button
                       type="button"
                       onClick={() =>
@@ -823,8 +823,8 @@ export function ScannerModal({
                       }
                       className={`py-1.5 rounded-lg font-medium cursor-pointer ${
                         draft.record_kind === "compliance"
-                          ? "bg-zinc-800 text-white"
-                          : "text-zinc-400"
+                          ? "bg-[var(--surface-3)] text-white"
+                          : "text-[var(--label-2)]"
                       }`}
                     >
                       ITP / RCA / Expiry
@@ -840,8 +840,8 @@ export function ScannerModal({
                       }
                       className={`py-1.5 rounded-lg font-medium cursor-pointer ${
                         draft.record_kind === "service"
-                          ? "bg-zinc-800 text-white"
-                          : "text-zinc-400"
+                          ? "bg-[var(--surface-3)] text-white"
+                          : "text-[var(--label-2)]"
                       }`}
                     >
                       Service / Maintenance
@@ -850,7 +850,7 @@ export function ScannerModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300 mb-1">
+                  <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                     Assigned Car
                   </label>
                   <select
@@ -861,7 +861,7 @@ export function ScannerModal({
                         matched_car_id: Number(e.target.value),
                       }))
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm text-zinc-100"
+                    className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm text-[var(--label)]"
                   >
                     {cars.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -876,7 +876,7 @@ export function ScannerModal({
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Document Category
                       </label>
                       <select
@@ -889,7 +889,7 @@ export function ScannerModal({
                             title: COMPLIANCE_META[nextType].label,
                           }));
                         }}
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm"
                       >
                         {(Object.keys(COMPLIANCE_META) as ComplianceType[]).map(
                           (k) => (
@@ -901,7 +901,7 @@ export function ScannerModal({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Title
                       </label>
                       <input
@@ -911,14 +911,14 @@ export function ScannerModal({
                         onChange={(e) =>
                           setDraft((d) => ({ ...d, title: e.target.value }))
                         }
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Valid From
                       </label>
                       <input
@@ -930,11 +930,11 @@ export function ScannerModal({
                             valid_from: e.target.value || null,
                           }))
                         }
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-sky-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--accent)] mb-1">
                         Expires At (Auto-Alerts) *
                       </label>
                       <input
@@ -947,14 +947,14 @@ export function ScannerModal({
                             expires_at: e.target.value || null,
                           }))
                         }
-                        className="w-full rounded-xl bg-zinc-950 border border-sky-500/40 px-3 py-2 text-sm"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--accent)]/40 px-3 py-2 text-sm"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Insurer / ITP Station
                       </label>
                       <input
@@ -964,11 +964,11 @@ export function ScannerModal({
                           setDraft((d) => ({ ...d, provider: e.target.value }))
                         }
                         placeholder="Groupama / RAR"
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Policy / Series #
                       </label>
                       <input
@@ -981,11 +981,11 @@ export function ScannerModal({
                           }))
                         }
                         placeholder="RO/25/..."
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Cost
                       </label>
                       <div className="flex gap-1.5">
@@ -1000,7 +1000,7 @@ export function ScannerModal({
                               cost_amount: Number(e.target.value),
                             }))
                           }
-                          className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono"
+                          className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono"
                         />
                         <select
                           value={draft.currency}
@@ -1010,7 +1010,7 @@ export function ScannerModal({
                               currency: e.target.value as "RON" | "EUR" | "USD",
                             }))
                           }
-                          className="rounded-xl bg-zinc-950 border border-zinc-800 px-2 text-xs font-mono"
+                          className="rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-2 text-xs font-mono"
                         >
                           <option value="RON">RON</option>
                           <option value="EUR">EUR</option>
@@ -1023,7 +1023,7 @@ export function ScannerModal({
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Service Category
                       </label>
                       <select
@@ -1034,7 +1034,7 @@ export function ScannerModal({
                             service_type: e.target.value as ServiceCategory,
                           }))
                         }
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm"
                       >
                         {(
                           Object.keys(SERVICE_CATEGORY_META) as ServiceCategory[]
@@ -1046,7 +1046,7 @@ export function ScannerModal({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Work Summary Title *
                       </label>
                       <input
@@ -1057,14 +1057,14 @@ export function ScannerModal({
                           setDraft((d) => ({ ...d, title: e.target.value }))
                         }
                         placeholder="Revizie ulei + filtre"
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Service Date
                       </label>
                       <input
@@ -1077,11 +1077,11 @@ export function ScannerModal({
                             service_date: e.target.value,
                           }))
                         }
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-2.5 py-2 text-sm"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-2.5 py-2 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Odometer (km)
                       </label>
                       <input
@@ -1097,11 +1097,11 @@ export function ScannerModal({
                           }))
                         }
                         placeholder="124500"
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-2.5 py-2 text-sm font-mono"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-2.5 py-2 text-sm font-mono"
                       />
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Total Invoice Cost
                       </label>
                       <div className="flex gap-1.5">
@@ -1116,7 +1116,7 @@ export function ScannerModal({
                               cost_amount: Number(e.target.value),
                             }))
                           }
-                          className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono"
+                          className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono"
                         />
                         <select
                           value={draft.currency}
@@ -1126,7 +1126,7 @@ export function ScannerModal({
                               currency: e.target.value as "RON" | "EUR" | "USD",
                             }))
                           }
-                          className="rounded-xl bg-zinc-950 border border-zinc-800 px-2.5 text-xs font-mono"
+                          className="rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-2.5 text-xs font-mono"
                         >
                           <option value="RON">RON</option>
                           <option value="EUR">EUR</option>
@@ -1137,7 +1137,7 @@ export function ScannerModal({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Workshop / Service Shop
                       </label>
                       <input
@@ -1150,11 +1150,11 @@ export function ScannerModal({
                           }))
                         }
                         placeholder="Auto Service..."
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Invoice / Receipt #
                       </label>
                       <input
@@ -1166,14 +1166,14 @@ export function ScannerModal({
                             invoice_number: e.target.value,
                           }))
                         }
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Next Due Odometer (km)
                       </label>
                       <input
@@ -1189,11 +1189,11 @@ export function ScannerModal({
                           }))
                         }
                         placeholder="Optional (e.g. 135000)"
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm font-mono"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-zinc-300 mb-1">
+                      <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                         Next Due Date (Email Reminder)
                       </label>
                       <input
@@ -1205,20 +1205,20 @@ export function ScannerModal({
                             next_due_date: e.target.value || null,
                           }))
                         }
-                        className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-sm"
+                        className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-sm"
                       />
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-2">
+                  <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] p-3 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-zinc-300">
+                      <span className="text-xs font-medium text-[var(--label-2)]">
                         Extracted Parts &amp; Labor ({draft.line_items.length})
                       </span>
                       <button
                         type="button"
                         onClick={addLineItem}
-                        className="text-xs text-sky-400 hover:text-sky-300 inline-flex items-center gap-1 cursor-pointer"
+                        className="text-xs text-[var(--accent)] hover:text-[var(--accent)] inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Plus className="h-3.5 w-3.5" /> Add item
                       </button>
@@ -1235,7 +1235,7 @@ export function ScannerModal({
                             updateLineItem(idx, { name: e.target.value })
                           }
                           placeholder="Oil filter / 5W-30 / Labor"
-                          className="col-span-7 rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1.5 text-xs"
+                          className="col-span-7 rounded-lg bg-[var(--surface)] border border-[var(--separator)] px-2.5 py-1.5 text-xs"
                         />
                         <input
                           type="number"
@@ -1247,12 +1247,12 @@ export function ScannerModal({
                             })
                           }
                           placeholder="Total"
-                          className="col-span-4 rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1.5 text-xs font-mono"
+                          className="col-span-4 rounded-lg bg-[var(--surface)] border border-[var(--separator)] px-2.5 py-1.5 text-xs font-mono"
                         />
                         <button
                           type="button"
                           onClick={() => removeLineItem(idx)}
-                          className="col-span-1 h-7 w-7 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-500 hover:text-red-400 cursor-pointer"
+                          className="col-span-1 h-7 w-7 rounded-lg hover:bg-[var(--surface-3)] flex items-center justify-center text-[var(--label-3)] hover:text-red-400 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1263,7 +1263,7 @@ export function ScannerModal({
               )}
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                   Extracted Document Text (Stored as Text — Zero File Storage)
                 </label>
                 <textarea
@@ -1273,12 +1273,12 @@ export function ScannerModal({
                     setDraft((d) => ({ ...d, extracted_text: e.target.value }))
                   }
                   placeholder="Full OCR text summary from the policy, receipt, or ITP certificate…"
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs font-mono text-zinc-300"
+                  className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-xs font-mono text-[var(--label-2)]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                <label className="block text-xs font-medium text-[var(--label-2)] mb-1">
                   Personal Notes
                 </label>
                 <textarea
@@ -1288,12 +1288,12 @@ export function ScannerModal({
                     setDraft((d) => ({ ...d, notes: e.target.value }))
                   }
                   placeholder="Optional remarks, oil viscosity, tire wear…"
-                  className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs"
+                  className="w-full rounded-xl bg-[var(--surface-2)] border border-[var(--separator)] px-3 py-2 text-xs"
                 />
               </div>
 
               {(draft.detected_vin || draft.detected_plate) && (
-                <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-[var(--label-2)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={syncCarIdentity}
@@ -1306,18 +1306,18 @@ export function ScannerModal({
                 </label>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-800">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--separator)]">
                 <button
                   type="button"
                   onClick={closeWithAnim}
-                  className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[var(--surface-3)] hover:bg-[var(--separator-strong)] text-xs font-medium cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 rounded-xl apple-btn-primary text-xs font-semibold disabled:opacity-50 cursor-pointer"
                 >
                   {saving ? "Saving…" : "Confirm & Save Text Record"}
                 </button>

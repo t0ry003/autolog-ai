@@ -454,20 +454,26 @@ export function BrowserNotificationPopup({
   }
 
   return (
-    <div className="rounded-2xl bg-[#111114]/95 backdrop-blur-xl ring-1 ring-white/[0.08] px-4 py-3.5 sm:px-5 space-y-3 shadow-[0_8px_32px_rgba(0,0,0,0.4)]">
+    <div className="apple-card px-4 py-3.5 sm:px-5 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="h-9 w-9 rounded-full bg-gradient-to-br from-sky-400/20 to-emerald-400/15 ring-1 ring-sky-400/25 flex items-center justify-center shrink-0">
+          <div
+            className="h-9 w-9 rounded-full flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: isInAppWebView ? "var(--orange-soft)" : "var(--accent-soft)",
+              color: isInAppWebView ? "var(--orange)" : "var(--accent)",
+            }}
+          >
             {isInAppWebView ? (
-              <ExternalLink className="h-4 w-4 text-amber-300" />
+              <ExternalLink className="h-4 w-4" />
             ) : canInstallNative || needsIosInstall ? (
-              <Smartphone className="h-4 w-4 text-sky-300" />
+              <Smartphone className="h-4 w-4" />
             ) : (
-              <BellRing className="h-4 w-4 text-sky-300" />
+              <BellRing className="h-4 w-4" />
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold text-zinc-100 leading-snug">
+            <p className="text-[13.5px] font-semibold text-[var(--label)] leading-snug">
               {isInAppWebView
                 ? "Open in Safari or Chrome"
                 : needsIosInstall
@@ -480,7 +486,7 @@ export function BrowserNotificationPopup({
                 ? "Alerts Active"
                 : "Get Expiration Reminders"}
             </p>
-            <p className="text-xs text-zinc-400 leading-snug truncate sm:whitespace-normal">
+            <p className="text-xs text-[var(--label-2)] leading-snug truncate sm:whitespace-normal">
               {feedback
                 ? feedback.text
                 : isInAppWebView
@@ -495,7 +501,7 @@ export function BrowserNotificationPopup({
             onClick={dismissPrompt}
             aria-label="Hide notification prompt"
             title="Hide"
-            className="sm:hidden h-8 w-8 rounded-full hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100 flex items-center justify-center shrink-0 cursor-pointer transition"
+            className="sm:hidden h-8 w-8 rounded-full hover:bg-[var(--surface-2)] text-[var(--label-3)] hover:text-[var(--label)] flex items-center justify-center shrink-0 cursor-pointer transition"
           >
             <X className="h-4 w-4" />
           </button>
@@ -506,7 +512,7 @@ export function BrowserNotificationPopup({
             <button
               type="button"
               onClick={installApp}
-              className="h-8 px-3.5 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition active:scale-[0.97]"
+              className="apple-btn-secondary h-8 px-3.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Install</span>
@@ -517,7 +523,7 @@ export function BrowserNotificationPopup({
             <button
               type="button"
               onClick={installApp}
-              className="h-8 px-3.5 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition active:scale-[0.97]"
+              className="apple-btn-secondary h-8 px-3.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Share className="h-3.5 w-3.5" />
               <span>{showIosGuide ? "Hide Steps" : "How to Install"}</span>
@@ -529,7 +535,7 @@ export function BrowserNotificationPopup({
               type="button"
               disabled={busy}
               onClick={enableNotifications}
-              className="h-8 px-4 rounded-full bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition active:scale-[0.97]"
+              className="apple-btn-primary h-8 px-4 text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               {busy ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -543,7 +549,7 @@ export function BrowserNotificationPopup({
           <button
             type="button"
             onClick={dismissPrompt}
-            className="hidden sm:inline-flex h-8 w-8 rounded-full hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100 items-center justify-center cursor-pointer transition"
+            className="hidden sm:inline-flex h-8 w-8 rounded-full hover:bg-[var(--surface-2)] text-[var(--label-3)] hover:text-[var(--label)] items-center justify-center cursor-pointer transition"
             aria-label="Hide notification prompt"
             title="Hide"
           >
@@ -553,19 +559,19 @@ export function BrowserNotificationPopup({
       </div>
 
       {showIosGuide && (
-        <div className="rounded-xl bg-zinc-950/90 border border-zinc-800 p-3 text-xs text-zinc-300 space-y-1.5">
-          <p className="font-semibold text-sky-300">
+        <div className="apple-inset p-3.5 text-xs text-[var(--label-2)] space-y-1.5">
+          <p className="font-semibold text-[var(--accent)]">
             iPhone / iPad Safari (3 steps):
           </p>
           <p>
-            1. Tap the <strong>Share</strong> icon in Safari&apos;s bottom bar.
+            1. Tap the <strong className="text-[var(--label)]">Share</strong> icon in Safari&apos;s bottom bar.
           </p>
           <p>
-            2. Choose <strong>Add to Home Screen</strong> &rarr;{" "}
-            <strong>Add</strong>.
+            2. Choose <strong className="text-[var(--label)]">Add to Home Screen</strong> &rarr;{" "}
+            <strong className="text-[var(--label)]">Add</strong>.
           </p>
           <p>
-            3. Open <strong>Miracol AutoLog</strong> from your Home Screen and
+            3. Open <strong className="text-[var(--label)]">Miracol AutoLog</strong> from your Home Screen and
             allow notifications.
           </p>
         </div>
@@ -596,7 +602,8 @@ export function BrowserPushHeaderButton({
           ? "Notifications blocked — tap for help"
           : "Notifications & App Install"
       }
-      className="relative h-9 w-9 rounded-full bg-white/[0.06] hover:bg-white/[0.11] ring-1 ring-white/[0.08] flex items-center justify-center text-zinc-200 hover:text-white cursor-pointer transition shrink-0 active:scale-95"
+      className="relative h-9 w-9 rounded-full bg-[var(--surface)] text-[var(--label-2)] hover:text-[var(--label)] flex items-center justify-center cursor-pointer transition shrink-0 active:scale-95"
+      style={{ boxShadow: "var(--shadow-card)" }}
     >
       {isActive ? (
         <BellRing className="h-4 w-4 text-emerald-400" />
@@ -652,16 +659,16 @@ export function AlertsCenterModal({
           <div className="h-1 w-10 rounded-full bg-zinc-700" />
         </div>
 
-        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800/80">
+        <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: "var(--separator)" }}>
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-xl bg-sky-500/12 border border-sky-500/25 flex items-center justify-center">
-              <BellRing className="h-4 w-4 text-sky-400" />
+            <div className="h-8 w-8 rounded-xl bg-[var(--accent-soft)] flex items-center justify-center">
+              <BellRing className="h-4 w-4 text-[var(--accent)]" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-zinc-100">
+              <h2 className="text-sm font-semibold text-[var(--label)]">
                 Alerts &amp; Device App
               </h2>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[11px] text-[var(--label-2)]">
                 Push reminders &amp; Home Screen install
               </p>
             </div>
@@ -670,7 +677,7 @@ export function AlertsCenterModal({
             type="button"
             onClick={closeWithAnim}
             aria-label="Close"
-            className="h-8 w-8 rounded-lg hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-100 cursor-pointer"
+            className="h-8 w-8 rounded-full hover:bg-[var(--surface-2)] flex items-center justify-center text-[var(--label-2)] hover:text-[var(--label)] cursor-pointer transition"
           >
             <X className="h-4 w-4" />
           </button>
@@ -678,18 +685,18 @@ export function AlertsCenterModal({
 
         <div className="p-5 space-y-4">
           {/* Notification status card */}
-          <div className="rounded-2xl bg-[#171a21] ring-1 ring-white/[0.06] p-4 space-y-3">
+          <div className="apple-inset p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-zinc-100">
+              <span className="text-xs font-semibold text-[var(--label)]">
                 Browser Notifications
               </span>
               <span
-                className={`text-[11px] font-mono px-2 py-0.5 rounded-full border ${
+                className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full ${
                   isActive
-                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                    ? "apple-status-ok"
                     : permission === "denied"
-                    ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                    : "bg-zinc-800 text-zinc-300 border-zinc-700"
+                    ? "apple-status-warn"
+                    : "apple-status-muted"
                 }`}
               >
                 {isActive
@@ -700,7 +707,7 @@ export function AlertsCenterModal({
               </span>
             </div>
 
-            <p className="text-xs text-zinc-400 leading-relaxed">
+            <p className="text-xs text-[var(--label-2)] leading-relaxed">
               {isInAppWebView
                 ? "You are inside an email app browser which blocks push notifications. Open this link in Safari or Chrome."
                 : permission === "denied"
@@ -717,7 +724,7 @@ export function AlertsCenterModal({
                     type="button"
                     disabled={busy}
                     onClick={sendTestPush}
-                    className="h-9 px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition"
+                    className="apple-status-ok h-9 px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition"
                   >
                     {busy ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -731,7 +738,7 @@ export function AlertsCenterModal({
                     type="button"
                     disabled={busy}
                     onClick={enableNotifications}
-                    className="h-9 px-3.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition"
+                    className="apple-btn-primary h-9 px-4 text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
                     {busy ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -746,16 +753,14 @@ export function AlertsCenterModal({
           </div>
 
           {/* Install App card */}
-          <div className="rounded-2xl bg-[#171a21] ring-1 ring-white/[0.06] p-4 space-y-3">
+          <div className="apple-inset p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-zinc-100">
+              <span className="text-xs font-semibold text-[var(--label)]">
                 App Installation
               </span>
               <span
-                className={`text-[11px] font-mono px-2 py-0.5 rounded-full border ${
-                  isStandalone
-                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                    : "bg-zinc-800 text-zinc-300 border-zinc-700"
+                className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full ${
+                  isStandalone ? "apple-status-ok" : "apple-status-muted"
                 }`}
               >
                 {isStandalone ? "Installed" : "Browser"}
@@ -763,53 +768,48 @@ export function AlertsCenterModal({
             </div>
 
             {isStandalone ? (
-              <div className="flex items-center gap-2 text-xs text-emerald-300">
+              <div className="flex items-center gap-2 text-xs text-[var(--green)] font-medium">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>Running as an installed app on this device.</span>
               </div>
             ) : isIos ? (
-              <div className="space-y-1.5 text-xs text-zinc-400">
+              <div className="space-y-1.5 text-xs text-[var(--label-2)]">
                 <p>
-                  1. Tap <strong className="text-zinc-200">Share</strong> in
-                  Safari.
+                  1. Tap <strong className="text-[var(--label)]">Share</strong> in Safari.
                 </p>
                 <p>
-                  2. Tap{" "}
-                  <strong className="text-zinc-200">Add to Home Screen</strong>{" "}
-                  &rarr; <strong className="text-zinc-200">Add</strong>.
+                  2. Tap <strong className="text-[var(--label)]">Add to Home Screen</strong> &rarr; <strong className="text-[var(--label)]">Add</strong>.
                 </p>
                 <p>
-                  3. Open{" "}
-                  <strong className="text-zinc-200">Miracol AutoLog</strong>{" "}
-                  from your Home Screen.
+                  3. Open <strong className="text-[var(--label)]">Miracol AutoLog</strong> from your Home Screen.
                 </p>
               </div>
             ) : canInstallNative ? (
               <button
                 type="button"
                 onClick={installApp}
-                className="h-9 px-3.5 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+                className="apple-btn-primary h-9 px-4 text-xs inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Install to Device</span>
               </button>
             ) : (
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-[var(--label-2)]">
                 Open your browser menu (⋮) and select{" "}
-                <strong className="text-zinc-200">Install app</strong> or{" "}
-                <strong className="text-zinc-200">Add to Home screen</strong>.
+                <strong className="text-[var(--label)]">Install app</strong> or{" "}
+                <strong className="text-[var(--label)]">Add to Home screen</strong>.
               </p>
             )}
           </div>
 
           {feedback && (
             <div
-              className={`rounded-xl px-3.5 py-2.5 text-xs border flex items-center gap-2 ${
+              className={`rounded-2xl px-3.5 py-2.5 text-xs font-medium flex items-center gap-2 ${
                 feedback.tone === "ok"
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-200"
+                  ? "apple-status-ok"
                   : feedback.tone === "warn"
-                  ? "bg-amber-500/10 border-amber-500/30 text-amber-200"
-                  : "bg-red-500/10 border-red-500/30 text-red-200"
+                  ? "apple-status-warn"
+                  : "apple-status-bad"
               }`}
             >
               {feedback.tone === "ok" && (
