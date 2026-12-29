@@ -1857,7 +1857,7 @@ export function GarageDashboard({
       {/* ─── MOBILE APPLE FLOATING GLASS TAB BAR ─── */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-3 inset-x-0 z-40 px-4 pointer-events-none safe-pb"
+        className="md:hidden fixed bottom-3 inset-x-0 z-30 px-4 pointer-events-none safe-pb"
       >
         <div className="pointer-events-auto mx-auto max-w-[390px] rounded-full apple-dock grid grid-cols-5 items-center h-[60px] px-1.5">
           <button

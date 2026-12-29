@@ -71,7 +71,7 @@ export function AnimatedSheet({
     <div
       role="dialog"
       aria-modal="true"
-      className={`fixed inset-0 z-50 backdrop-blur-sm flex items-end ${
+      className={`fixed inset-0 z-[70] backdrop-blur-sm flex items-end ${
         mobileOnly ? "sm:hidden" : "sm:items-center sm:p-4"
       } justify-center p-0 overflow-y-auto ${
         closing ? "anim-backdrop-out" : "anim-backdrop"
@@ -84,12 +84,16 @@ export function AnimatedSheet({
       <div
         className={`w-full ${
           mobileOnly ? "" : maxWidthClass
-        } bg-[var(--surface)] text-[var(--label)] rounded-t-[28px] ${
+        } rounded-t-[28px] ${
           mobileOnly ? "rounded-b-none" : "sm:rounded-[24px] max-h-[92vh]"
         } flex flex-col overflow-hidden safe-pb ${
           closing ? "anim-sheet-out" : "anim-sheet"
         }`}
-        style={{ boxShadow: "var(--shadow-elevated)" }}
+        style={{
+          backgroundColor: "var(--surface)",
+          color: "var(--label)",
+          boxShadow: "var(--shadow-elevated)",
+        }}
       >
         {children(requestClose)}
       </div>

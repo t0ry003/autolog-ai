@@ -88,7 +88,8 @@ export function ThemeSegmentedToggle() {
     <div
       role="group"
       aria-label="Appearance theme"
-      className="grid grid-cols-3 gap-0.5 p-0.5 rounded-full bg-[var(--surface-2)]"
+      className="grid grid-cols-3 gap-0.5 p-0.5 rounded-full"
+      style={{ backgroundColor: "var(--surface-2)" }}
     >
       {options.map(({ key, label, Icon }) => {
         const active = preference === key;
@@ -98,11 +99,18 @@ export function ThemeSegmentedToggle() {
             type="button"
             onClick={() => setPreference(key)}
             aria-pressed={active}
-            className={`h-7 px-2 rounded-full text-[11px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition ${
+            className="h-7 px-2 rounded-full text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition"
+            style={
               active
-                ? "bg-[var(--surface)] text-[var(--label)] shadow-sm"
-                : "text-[var(--label-2)] hover:text-[var(--label)]"
-            }`}
+                ? {
+                    backgroundColor: "var(--surface)",
+                    color: "var(--label)",
+                    boxShadow: "0 1px 3px rgba(0,0,0,0.12)",
+                  }
+                : {
+                    color: "var(--label-2)",
+                  }
+            }
           >
             <Icon className="h-3 w-3 shrink-0" />
             <span>{label}</span>
