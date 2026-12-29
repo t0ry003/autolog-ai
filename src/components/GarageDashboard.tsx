@@ -1630,8 +1630,8 @@ export function GarageDashboard({
                 )}
               </section>
 
-              {/* 3-Car Side-by-Side Comparison Grid */}
-              <section className="anim-car-swap grid grid-cols-1 md:grid-cols-3 gap-4" style={{ animationDelay: "45ms" }}>
+              {/* 3-Car Side-by-Side Comparison Grid (spacious on tablet, 3-col on desktop) */}
+              <section className="anim-car-swap grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4" style={{ animationDelay: "45ms" }}>
                 {fleetSummary.perCar.map((entry) => {
                   const {
                     car,
